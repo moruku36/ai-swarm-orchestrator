@@ -1,10 +1,10 @@
-# Architecture v0.1
+# Architecture v0.2
 
 [日本語](architecture.ja.md) · [Home](../README.md)
 
 ## 1. Scope and boundaries
 
-The orchestrator is a control plane, not a new foundation model or an unrestricted supervisor account. Hybrid topology: a central planner and deterministic scheduler, independent workers, then verification and synthesis; limited peer review only when it adds measurable value. No model may extend its own privileges, create more workers without budget, or treat an agent message as user approval.
+The orchestrator is a control plane, not a new foundation model or an unrestricted supervisor account. Default to solo for tightly dependent work; when decomposition adds value, use a central planner and deterministic scheduler, independent workers, and verification followed by synthesis. Limit peer review to cases where it adds measurable value. No model may extend its own privileges, create more workers without budget, or treat an agent message as user approval.
 
 Three layers:
 1. **Control:** CLI / private web UI, run planner, policy gate, DAG scheduler, registry, budget manager, verifier, report builder.
@@ -27,6 +27,25 @@ Three layers:
 | Other model APIs | Optional specialized workers | Explicit onboarding, data policy and cost cap |
 
 Agents and underlying model providers are different entities. Multiple assistants may share one provider or use different providers; record both, and do not count them as independent evidence merely by name. No credential sharing or copied session tokens. Initially manual/async handoff for app-only assistants; consider a genuine A2A adapter only if the endpoint supports it. Use MCP for tool/resource access, not as a presumed agent-to-agent transport.
+
+## 2a. Topology selection and adaptive planning (Google research)
+
+Inspired by [Towards a Science of Scaling Agent Systems, v3](https://arxiv.org/abs/2512.08296v3), the scheduler chooses a topology **before** dispatch, rather than assuming more agents are better. The planner records task type, dependency depth, independent work units, state-sharing intensity, estimated communication overhead, baseline success uncertainty and verification cost.
+
+| Topology | Choose when | Coordination |
+|---|---|---|
+| Solo | Tightly sequential work, simple tasks, already-effective baseline | One owner and a bounded self-check |
+| Independent | Multiple independent candidate solutions or perspectives | No peer influence until a fixed evidence-based selection |
+| Centralized swarm | Broad, separable research or code ownership | One coordinator, 2–4 specialist slots, shared task board and verifier |
+| Hybrid | Decomposable milestones but some cross-role questions | Central DAG plus scoped, evidence-bearing peer updates |
+
+Choose solo whenever independence is unclear. Local measurements, not thresholds copied from a paper, determine the eventual routing rules. Model and topology selection are separate: [Antigravity's Hydrogen + Orchestrator](https://antigravity.google/blog/gemini-4-hydrogen-in-google-antigravity/) motivates stage-aware planning/execution/repair, with an approved model roster. Escalate for missing prerequisites, contradictory evidence, blocked tests, or exhausted repair rounds. Replan only unfinished branches; retain validated results and remaining budget. Changing model, scope or cost outside the approved envelope requires consent.
+
+## 2b. Shared board, ownership and isolation
+
+Drawing from [Antigravity Swarm](https://antigravity.google/docs/swarm/), publish a scoped task brief with acceptance criteria, allowed directories, dependencies and intended owner to a run-specific board. Board posts: assignment, finding, question, blocker, result, review verdict, response; every post has run/task ID, actor, timestamp and artifact reference. The board is a read model of the authoritative event ledger, not a source of permissions. Agents may ask questions and reference evidence, but direct peer messages cannot create runnable tasks, change policy, or grant authority. Wake workers only for actionable events; use bounded polling for async external adapters, not token-consuming idle conversations. A stale-run monitor marks no-progress / quota wait states, alerts the coordinator and avoids duplicate dispatch.
+
+For edits, allocate isolated working copies/branches and file ownership; the verifier runs tests in a separate copy. Shared read-only base revisions are safe; never share a mutable Git object store across concurrently writing workers. Changes touching overlapping interfaces require explicit coordination. The integration owner applies patches to a candidate integration branch and re-tests the combined result. Actual Git push/merge stays behind an explicit approval gate.
 
 ## 3. Run protocol and authoritative state
 
@@ -65,6 +84,20 @@ GPU resource lease: one active Windows Strata model at a time; no simultaneous N
 ## 5. Evidence contract
 
 Workers return status, concise claim(s), citation with source URL/revision, reproducible command/config when applicable, artifact references and hash, measured usage, limitations, errors, and open questions. Track provenance at claim level. Verifier checks identity, referenced sources, schema, hashes where meaningful, deterministic tests and contradictory findings. An LLM review is advisory; deterministic tests or a human review of disputed claims take precedence. Synthesis labels verified, unverified and contradicted outputs; never invent evidence or merge conflicting claims by majority alone.
+
+## 5a. Independent engineering gates and durable knowledge
+
+The [GoogleCloudLabs Swarm Coordinator technical report](https://github.com/GoogleCloudLabs/swarm-coordinator/blob/8dee9b35eb816a69e6ff4e0f49e8218d931f49d7/docs/technical-report/README.md) motivates enforced gates, not merely review prompts. The following are our proposed controls, not an imported implementation.
+
+1. **Scope gate:** owner-approved spec and rubric hashed and immutable within a run; revision requires a recorded diff and authorization. Independent acceptance criteria are kept outside implementation-agent context.
+2. **Design gate:** check the plan against each requirement; track both flagged and unflagged requirements. Repair loops bounded, never loosen the rubric to pass.
+3. **Build gate:** isolate workers and verifier, preserve base revision and patch, execute real tests; declared external dependencies must not be silently replaced with mocks to claim success. Legitimate unit-test mocks are permitted and identified.
+4. **Independent acceptance gate:** judge-held checks and seeded faults run in a separate restricted environment, no answer-key leakage. Test for omitted, contradicted, altered requirements and stale results; report missed defects, not just fixes.
+5. **Mutation gate:** mutate code in a disposable copy, verify test suites catch meaningful changes, return only training-side surviving mutants for bounded repair. A distinct held-out mutant set evaluates generalization; do not tune on it.
+6. **Integration gate:** retain baseline-passing tests (including discovered IDs); prevent regression/disappearance, separately require new-feature acceptance checks. A failed pre-existing test is documented rather than silently waived. Re-run the merged candidate before human decision.
+7. **Memory gate:** store approved invariant/spec version, decisions, open tasks, evidence hashes and remaining budget as structured records outside model context. A worker recovering from context compaction must re-read authoritative state; the scheduler rejects stale versions. Test tampered/omitted records, interrupted handoffs and compaction/restart. Raw history and hidden checks stay access-controlled.
+
+The independent evaluator cannot write implementation artifacts or see agent identities where blinded scoring is practical. The executor cannot alter its judge. Both run with appropriate isolation; a review agent reporting PASS is not sufficient for automated acceptance.
 
 ## 6. Service design
 

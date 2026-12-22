@@ -36,6 +36,27 @@ Use the same frozen sources and task questions, comparable initial models when i
 
 Hierarchical follow-up: compare fixed routing vs capability-aware routing using the same task set, also model failover disabled unless expressly approved. For engineering work, evaluate on small public or synthetic repositories; use existing regression tests and, where the specification warrants it, Lean-model checks. Do not use benchmark answers as worker input.
 
+## Google-centered follow-up experiments (v0.2)
+
+The source-backed design extends the reading record. In the [Google Research / DeepMind / MIT scaling paper, v3](https://arxiv.org/html/2512.08296v3), reported relative changes from single-agent performance range from +80.8% for decomposable financial reasoning to −70.0% for sequential planning; these are benchmark-specific, not predicted gains here. Include both task types. [Google Antigravity's Swarm documentation](https://antigravity.google/docs/swarm/) describes separate worker contexts, a shared board, scoped ownership and a verifier; it is a product description, not comparative evidence. [Hydrogen and Orchestrator](https://antigravity.google/blog/gemini-4-hydrogen-in-google-antigravity/) demonstrates stage-dependent model switching in one trajectory; compare fixed and adaptive routing separately from worker topology.
+
+The [GoogleCloudLabs report (pinned revision)](https://github.com/GoogleCloudLabs/swarm-coordinator/blob/8dee9b35eb816a69e6ff4e0f49e8218d931f49d7/docs/technical-report/README.md) reports 27 of 37 agent-test-passing runs failing independent checks in a 48-run initial study, and a 14% reduction in weak test gaps in a 720-run mutation experiment. Its combined S5 condition used 20 heterogeneous slots and passed 255/255 checks and caught 12/12 planted faults; this is not proof of a universal 20-worker advantage or achieved quality in this project. Controlled Python settings, scorer isolation and external generalization require care.
+
+### E1 — topology and task structure
+- Stratify fixed tasks into independent evidence retrieval and sequential dependency-sensitive problems. Match aggregate budget, sources and initial model. Compare solo, independent, centralized with 2–4 specialists, and hybrid; measure coordination tokens separately from productive inference. Evaluate paired outcomes on held-out tasks before adopting any automatic classifier.
+- Record decomposition validity, communication overhead, critical path, duplicate efforts, unsupported decisions and relative gain against solo. Don't adopt a hard-coded universal score threshold.
+
+### E2 — isolated quality gates
+- In a synthetic version-controlled repository, plant missing, contradictory and modified requirements; include simple mutation operators and pre-existing failing tests.
+- Evaluate incrementally: tests only, independent acceptance, then mutation repair plus acceptance; finally structured memory and gated integration. Fix the worker count/model/rubric across arms. Use the same maximum two correction rounds across eligible arms, and separate repair-visible mutants from held-out mutations. Include equivalent mutations/exclusions in the denominator policy.
+- Report independent pass rate, escaped faults by type, test mutation detection, false positives, time, token/cost overhead and human interventions. Test grading logic with oracle/negative controls. Inspect missed bugs even when the reviewer reports success.
+
+### E3 — board and resumption
+- Inject duplicate requests, delayed receipts, quota exhaustion, interrupted sessions, compaction-like loss of conversation context and overlapping edits. Compare restart with ordinary summary versus rehydration from a structured, versioned record. Verify exact accepted output hashes, remaining budget, no duplicate claims or side effects; measure recovery latency.
+- Compare static model selection to bounded phase-dependent escalation with the same total resource cap and approved provider set. No live route changes are made by this design.
+
+These follow-ups remain proposals. Initial runs use fake adapters, synthetic data and zero external calls.
+
 ## Metrics and reporting
 
 - **Quality:** claims validated / claims checked; source recall against rubric; required deliverables completed; contradiction and unsupported claim rates. Label incomplete or blocked runs.

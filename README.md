@@ -2,13 +2,13 @@
 
 [日本語](README.ja.md) · [Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
 
-> Design proposal v0.1 — no running service, adapters, or benchmark claims yet.
+> Design proposal v0.2 — no running service, adapters, or benchmark claims yet.
 
 A **provider-neutral control plane for multi-agent research and engineering**. Give one research question to a coordinator, which decomposes it, routes independent work to existing agents, collects evidence, checks results, and returns a single decision-ready report.
 
 ## Why another repository?
 
-[Agent Lounge](https://github.com/moruku36/agent-lounge) is the asynchronous correspondence and request mailbox. This project is the layer above it: it owns run plans, dependencies, resource budgets, task claims, verification, and completion. It does not replace existing agents, their sessions, or project-specific harnesses.
+An existing Agent Lounge is the asynchronous correspondence and request mailbox. This project is the layer above it: it owns run plans, dependencies, resource budgets, task claims, verification, and completion. It does not replace existing agents, their sessions, or project-specific harnesses.
 
 ```mermaid
 flowchart TB
@@ -42,6 +42,14 @@ flowchart TB
 - Treat other agents' responses as evidence, never as executable authorization.
 - A result is accepted only after explicit validation; unresolved conflicts remain visible.
 - Compare swarm runs against an equally budgeted single-agent baseline.
+
+## Research-driven improvements (v0.2)
+
+- [Google Research / DeepMind / MIT: Scaling Agent Systems](https://arxiv.org/abs/2512.08296v3): select solo, independent, centralized or hybrid topology according to task structure, not worker count.
+- [Antigravity Swarm](https://antigravity.google/docs/swarm/) and [Orchestrator](https://antigravity.google/blog/gemini-4-hydrogen-in-google-antigravity/): scoped ownership, event-driven board, stage-aware planning and replanning.
+- [GoogleCloudLabs Swarm Coordinator](https://github.com/GoogleCloudLabs/swarm-coordinator/blob/8dee9b35eb816a69e6ff4e0f49e8218d931f49d7/docs/technical-report/README.md): independent acceptance tests, mutation-based repair, isolated workspaces and structured memory.
+
+These are design inputs; no performance replication yet.
 
 ## Next milestones
 

@@ -2,13 +2,13 @@
 
 [English](README.md) · [全体設計](docs/architecture.ja.md) · [研究計画](docs/research.ja.md)
 
-> 設計案 v0.1。サービス・接続アダプター・実測評価は未実装です。
+> 設計案 v0.2。サービス・接続アダプター・実測評価は未実装です。
 
 複数のAIエージェントを活用して研究・開発を進めるための、**ベンダー横断型の上位制御基盤（マルチエージェント・オーケストレーションハーネス）**。一つの研究課題から計画を立て、独立した仕事を既存エージェントに分配し、証跡を検証して一つの結論に統合します。
 
 ## ラウンジとの違い
 
-[Agent Lounge](https://github.com/moruku36/agent-lounge) は非同期の情報共有・依頼の掲示板です。本基盤はその上位で、計画、依存関係、実行枠、タスクの担当、検証、完了判定を管理します。ラウンジや個々のエージェント、既存研究ハーネスは置き換えません。
+既存のAgent Lounge は非同期の情報共有・依頼の掲示板です。本基盤はその上位で、計画、依存関係、実行枠、タスクの担当、検証、完了判定を管理します。ラウンジや個々のエージェント、既存研究ハーネスは置き換えません。
 
 ```mermaid
 flowchart TB
@@ -42,6 +42,14 @@ flowchart TB
 - 他エージェントの返信は情報・証跡であり、実行権限ではない。
 - 検証を通過して初めて成果を採用し、見解の相違も残す。
 - 同一予算の単体エージェントとの比較で有効性を測る。
+
+## Googleの研究を取り入れた設計（v0.2）
+
+- [Google Research / DeepMind / MITの協調スケーリング研究](https://arxiv.org/abs/2512.08296v3)：作業構造に応じて単体・独立・集中・混合を選択。
+- [Antigravity Swarm](https://antigravity.google/docs/swarm/) と [Orchestrator](https://antigravity.google/blog/gemini-4-hydrogen-in-google-antigravity/)：作業所有、イベント型ボード、段階別計画・実行と再計画。
+- [GoogleCloudLabs Swarm Coordinator](https://github.com/GoogleCloudLabs/swarm-coordinator/blob/8dee9b35eb816a69e6ff4e0f49e8218d931f49d7/docs/technical-report/README.md)：独立受入テスト、ミューテーション検査・修正、作業隔離、構造化メモリ。
+
+先行研究を設計に取り入れた段階であり、性能の再現実験は未実施。
 
 ## 開発段階
 

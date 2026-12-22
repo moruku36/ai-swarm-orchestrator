@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1-proposal",
+  "schema_version": "0.2-proposal",
   "run_id": "public-paper-pilot-001",
   "mode": "dry_run",
   "goal": "Compare a public paper's stated contribution, experimental controls and limitations",
@@ -72,5 +72,20 @@
     "publish": false,
     "change_permissions": false,
     "submit": false
+  },
+  "topology": {
+    "requested": "centralized",
+    "task_type": "decomposable_research",
+    "fallback": "solo_if_planner_finds_sequential_dependencies",
+    "max_specialist_slots": 2,
+    "peer_board": "read_model_of_event_ledger",
+    "replan_scope": "unfinished_branches_only"
+  },
+  "gates": {
+    "independent_rubric": true,
+    "immutable_source_versions": true,
+    "structured_state": true,
+    "evidence_required": true,
+    "hidden_acceptance_tests": "engineering_runs_only"
   }
 }
