@@ -1,0 +1,53 @@
+# Research plan: when does a swarm help?
+
+[日本語](research.ja.md) · [Home](../README.md)
+
+## Literature and design decisions
+
+| Primary source | Relevant idea | How we will test it |
+|---|---|---|
+| [Magentic-One (Fourney et al., 2024)](https://arxiv.org/abs/2411.04468) | Lead orchestrator coordinates specialists and tracks progress | Explicit DAG and event ledger; compare recovery after a worker fails |
+| [Anthropic multi-agent research system (2025)](https://www.anthropic.com/research/multi-agent-research-system) | Parallel research branches and synthesis; agent evaluation and operational tradeoffs | Divide a public-paper question into independent reading tasks; quantify duplication, coverage and cost |
+| [Multiagent Debate (Du et al., ICML 2024)](https://proceedings.mlr.press/v235/du24e.html) | Iterated proposals and critique can improve some reasoning tasks | One bounded review round vs independent answers |
+| [Should we be going MAD? (2023)](https://arxiv.org/abs/2311.17371) | Debate does not consistently beat simpler ensemble baselines in the tested settings | Include independent vote/selection controls, not just single-agent comparison |
+| [Agent2Agent project](https://github.com/a2aproject) · [A2A specification](https://a2a-protocol.org/v0.2.5/specification/) | Interoperability via tasks, messages, artifacts and capabilities | Map a versioned adapter contract after verifying actual provider support; these references do not imply any current assistant exposes A2A |
+
+These are motivations, not measured results for our environment.
+
+## Hypotheses
+
+H1: Independent task decomposition improves citation coverage and turnaround for legitimate parallel research, under a matched total budget.
+H2: An evidence-first verifier improves accepted-result accuracy and catches omissions; debate may or may not provide additional benefit.
+H3: Capability-aware routing reduces human intervention and wasted inference compared with fixed allocation.
+H4: A durable ledger prevents repeated execution and recovers from bounded failures without violating approval or resource constraints.
+
+## First experiment
+
+Use an openly available paper and a fixed synthetic question: identify the proposal, prerequisites, baseline, metric, limitations and reproducibility gap, with page/section/URL citations. Prepare a human-authored reference rubric before running models. Do not use private project input or send private files to a provider.
+
+| Arm | Workflow |
+|---|---|
+| A | One agent, same total token/time/cost cap, including self-check |
+| B | Two independent answers, fixed evidence selection or vote |
+| C | Planner + two independent workers + deterministic checks + synthesis |
+| D | Same as C plus one cross-review round, within the same aggregate cap |
+
+Use the same frozen sources and task questions, comparable initial models when isolating coordination effects, identical aggregate resource limits including planner/verifier, and paired seeds where supported. Keep actual model versions, settings, and input/output counts. Separate a second experiment on heterogeneous models from the topology comparison. Start with at least five fixed tasks × paired runs as a pilot; do not generalize from small samples. If a budget cannot match, report the discrepancy rather than claim equal budget. In the pilot, actual paid calls are disabled until the owner approves a separate capped live run.
+
+Hierarchical follow-up: compare fixed routing vs capability-aware routing using the same task set, also model failover disabled unless expressly approved. For engineering work, evaluate on small public or synthetic repositories; use existing regression tests and, where the specification warrants it, Lean-model checks. Do not use benchmark answers as worker input.
+
+## Metrics and reporting
+
+- **Quality:** claims validated / claims checked; source recall against rubric; required deliverables completed; contradiction and unsupported claim rates. Label incomplete or blocked runs.
+- **Efficiency:** wall time, total tokens and actual spend (including coordination), resource lease time, duplicate work, cost per accepted output; report unknowns separately.
+- **Reliability:** replay equality for deterministic state transitions, duplicate requests, late-result rejection, restart/timeout recovery, budget overrun and unauthorized actions.
+- **Human burden:** count and duration of manual interventions and approvals, rework and reasons; success means less real review burden, not just more agents.
+- Report per-task outcomes and paired differences, median and range; keep failed runs in denominators. Blind rubric review where practicable. Do not optimize against hidden evaluation scores.
+
+## Stop and acceptance
+
+No unapproved external impact, no budget overshoot or concurrent exclusive GPU use. On ambiguous outcome, pause dispatch and reconcile. Simulation must pass duplicate, restart, expired lease, dependency, cancellation, untrusted prompt and budget tests before real integration. Proceed to broader experiments only if the pilot shows measurable improvement relative to the matched baseline and manageable overhead. A null or negative result is valuable: keep single-agent mode as default where appropriate.
+
+## Artifacts
+
+Save manifest, source list, task graph, event log, adapter/model versions, per-arm result table, measured usage, verification outcomes and limitations in a private run directory. Git holds sanitized reproducible summaries and designs only, never secrets or full personal conversation transcripts. Results are not yet available.
