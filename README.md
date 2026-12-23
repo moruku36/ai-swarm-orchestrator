@@ -1,6 +1,8 @@
 # AI Swarm Orchestrator
 
-[日本語](README.ja.md) · [Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
+**English** | [日本語](README.ja.md)
+
+[Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
 
 > Design proposal v0.3 — no running service, adapters, or benchmark claims yet.
 

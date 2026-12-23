@@ -1,6 +1,8 @@
 # AI Swarm Orchestrator｜AI群協調オーケストレーション
 
-[English](README.md) · [全体設計](docs/architecture.ja.md) · [研究計画](docs/research.ja.md)
+[English](README.md) | **日本語**
+
+[全体設計](docs/architecture.ja.md) · [研究計画](docs/research.ja.md)
 
 > 設計案 v0.3。サービス・接続アダプター・実測評価は未実装です。
 
@@ -10,29 +12,9 @@
 
 既存のAgent Lounge は非同期の情報共有・依頼の掲示板です。本基盤はその上位で、計画、依存関係、実行枠、タスクの担当、検証、完了判定を管理します。ラウンジや個々のエージェント、既存研究ハーネスは置き換えません。
 
-```mermaid
-flowchart TB
-    H["本人"] --> U["CLI / 非公開ダッシュボード"]
-    U --> O["Swarm制御基盤"]
-    O --> P["計画・ポリシー・スケジューラ"]
-    P --> R["能力台帳 / 接続アダプター"]
-    R --> D["Dots / OpenAI"]
-    R --> M["Muse"]
-    R --> C["OpenClaw / クロッチ"]
-    R --> T["Duet"]
-    R --> W["Codex / Claude / Gemini"]
-    R --> A["Meta / その他API / ローカルLLM"]
-    R -. 認可済み非同期経路 .-> L["Agent Lounge"]
-    D --> E["証跡・成果物"]
-    M --> E
-    C --> E
-    T --> E
-    W --> E
-    A --> E
-    E --> V["独立した検証役"]
-    V --> S["統合・本人確認"]
-    S --> U
-```
+![AI群協調オーケストレーションの全体アーキテクチャ](docs/images/architecture-overview.ja.svg)
+
+本人の依頼から、中央制御・既存エージェントの実行・証跡の独立検証を経て、結論を一つにまとめる構成です。
 
 ## 基本原則
 
