@@ -94,9 +94,12 @@ impl<'a, A: Adapter> Scheduler<'a, A> {
             .manifest
             .task(&claim.task)
             .ok_or_else(|| Error::Refused(format!("claimed unknown task '{}'", claim.task)))?;
+        let sources = state.manifest.sources_of(spec);
+        let mut snapshots = self.ledger.snapshots(&state.manifest)?;
+        snapshots.retain(|source, _| sources.contains(source));
         let request = TaskRequest {
             goal: state.manifest.goal.clone(),
-            sources: state.manifest.sources.clone(),
+            sources: sources.to_vec(),
             task: spec.clone(),
             attempt: claim.attempt,
             dependencies: claim.dependencies.clone(),
@@ -105,7 +108,7 @@ impl<'a, A: Adapter> Scheduler<'a, A> {
                 .iter()
                 .map(|(task, hash)| Ok((task.clone(), self.ledger.artifact(hash)?)))
                 .collect::<Result<_>>()?,
-            snapshots: self.ledger.snapshots(&state.manifest)?,
+            snapshots,
             feedback: state.tasks[&claim.task].last_error.clone(),
         };
         match self.adapter.submit(request, &claim.idempotency_key) {

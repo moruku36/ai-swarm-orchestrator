@@ -275,6 +275,11 @@ impl Experiment {
                 m.task(&arm.answer_task).is_some(),
                 format!("arm '{name}': no task '{}'", arm.answer_task),
             );
+            // An arm must always do the same work, or its cost means nothing.
+            require(
+                m.solo_first.is_none(),
+                format!("arm '{name}': solo_first is not supported in experiments"),
+            );
             // A difference here would be mistaken for an effect of the arm.
             let first = &self.arms[0].template;
             for (same, what) in [

@@ -18,6 +18,10 @@ pub enum Event {
         scope_hash: String,
         actor: String,
     },
+    /// The solo task gave no usable answer, so the team's tasks start.
+    HandedToTeam {
+        reason: String,
+    },
     TaskReady {
         task: String,
     },

@@ -92,6 +92,23 @@ swarm run my-run.json --live --approve <scope-hash>  # approves exactly that sco
 - USD figures are estimates from the CLI, not a bill. A single call can pass its limit: in the first live run a 0.30 USD task reached 0.42 USD before the CLI stopped it. Leave headroom.
 - Usage of a killed or crashed call is unknown, so its full reservation stays counted.
 
+## One worker first, a team only if needed
+
+Add a `solo_first` task to a manifest and it runs alone; `tasks` then describes the team. Both share one budget and one approval.
+
+```sh
+swarm run examples/solo-first.json --dry-run
+```
+
+The team starts in two cases only:
+
+- The evidence gate still rejects the solo answer after its allowed revisions.
+- The solo task's source snapshots are too large for its `max_tokens`. This is a rough estimate made before any call, and it needs the snapshots.
+
+A failed call, an unknown result or an exhausted budget does not start the team, since a team would only spend more. The gate checks quotes, not whether the answer is right or complete, so a weak answer with valid quotes is accepted.
+
+A task can list its own `sources` to read only part of the material. To divide one long document, save it as several snapshots; the tool does not split files. This has been tested with mock workers only.
+
 ## Comparing a team with one worker (M3)
 
 An experiment file lists arms, a rubric, the number of repetitions and a cap on total spend. Arms may differ only in their tasks: goal, sources, model, budget and the final instruction must match.
@@ -132,5 +149,5 @@ Start with one public-paper investigation, not automatic production changes or c
 - [Architecture / English](docs/architecture.en.md) · [日本語](docs/architecture.ja.md)
 - [Research plan / English](docs/research.en.md) · [日本語](docs/research.ja.md)
 - [Adaptive management / English](docs/adaptive-management.en.md) · [日本語](docs/adaptive-management.ja.md)
-- [Illustrative run manifest](examples/research-run.json)
+- [Illustrative run manifest](examples/research-run.json) · [one worker first](examples/solo-first.json)
 

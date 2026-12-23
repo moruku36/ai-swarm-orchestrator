@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use crate::adapter::Capabilities;
 use crate::clock::Clock;
 use crate::event::{BlockKind, Claim, Event, Resolution};
-use crate::manifest::{Manifest, Mode, Usage};
+use crate::manifest::{Manifest, Mode, TaskSpec, Usage};
 use crate::state::{RunState, RunStatus, TaskState};
 use crate::{Error, Result, sha256_hex, verifier};
 
@@ -167,6 +167,20 @@ impl Ledger {
             }
             store_artifact(&tx, &spec.sha256, text)?;
         }
+        if manifest.solo_first.is_some() {
+            // A handover because of size is useless if the team cannot read either.
+            let texts = manifest.source_snapshots.iter().map(|s| s.source.clone());
+            let texts = texts.zip(snapshots.iter().cloned()).collect();
+            if let Some(problem) = manifest
+                .tasks
+                .iter()
+                .find_map(|t| manifest.too_large(t, &texts))
+            {
+                return Err(Error::Refused(format!(
+                    "{problem}; give it fewer `sources` or a higher limit"
+                )));
+            }
+        }
         let created = Event::RunCreated {
             manifest: Box::new(manifest.clone()),
             scope_hash,
@@ -259,7 +273,7 @@ impl Ledger {
             {
                 return Ok(None);
             }
-            for spec in run.state.manifest.tasks.clone() {
+            for spec in run.all_tasks() {
                 if run.state.tasks[&spec.id].state != TaskState::Ready || spec.adapter != caps.name
                 {
                     continue;
@@ -415,7 +429,7 @@ impl Ledger {
                 return Ok(());
             }
             let snapshots = snapshots(&run.tx, &run.state.manifest)?;
-            for spec in run.state.manifest.tasks.clone() {
+            for spec in run.all_tasks() {
                 let task = &run.state.tasks[&spec.id];
                 if task.state != TaskState::Review {
                     continue;
@@ -427,8 +441,9 @@ impl Ledger {
                 let output = artifact(&run.tx, &receipt.artifact)?;
                 let dependencies = run.dependency_artifacts(&spec.depends_on);
                 let task = spec.id.clone();
+                let sources = run.state.manifest.sources_of(&spec);
                 run.emit(
-                    match verifier::check(&run.state.manifest, &snapshots, &dependencies, &output) {
+                    match verifier::check(sources, &snapshots, &dependencies, &output) {
                         Ok(_) => Event::TaskAccepted {
                             task,
                             artifact: receipt.artifact,
@@ -487,6 +502,11 @@ impl Ledger {
             if state != TaskState::Blocked {
                 return Err(Error::Refused(format!(
                     "task '{task}' is {state:?}, not Blocked"
+                )));
+            }
+            if resolution == Resolution::Retry && !run.state.in_play(task) {
+                return Err(Error::Refused(format!(
+                    "task '{task}' has handed over to the team"
                 )));
             }
             match (resolution, run.state.cancel_reason.is_some()) {
@@ -559,6 +579,10 @@ struct RunTx<'a> {
 }
 
 impl RunTx<'_> {
+    fn all_tasks(&self) -> Vec<TaskSpec> {
+        self.state.manifest.all_tasks().cloned().collect()
+    }
+
     fn emit(&mut self, event: Event) -> Result<()> {
         self.state.apply(&event, self.now)?;
         self.seq += 1;
@@ -669,11 +693,34 @@ impl RunTx<'_> {
                 self.emit(Event::TaskRequeued { task: claim.task })?;
             }
         }
+        self.hand_over()?;
         let ready: Vec<String> = self.state.promotable().map(str::to_owned).collect();
         for task in ready {
             self.emit(Event::TaskReady { task })?;
         }
         Ok(())
+    }
+
+    /// Lets the team take over once the solo task cannot give an answer.
+    fn hand_over(&mut self) -> Result<()> {
+        let Some(spec) = self.state.manifest.solo_first.clone() else {
+            return Ok(());
+        };
+        let solo = &self.state.tasks[&spec.id];
+        let reason = if self.state.handover_due() {
+            solo.block
+                .as_ref()
+                .map(|(_, r)| format!("answer rejected: {r}"))
+        } else if self.state.handed_over.is_none() && solo.state == TaskState::Planned {
+            let texts = snapshots(&self.tx, &self.state.manifest)?;
+            self.state.manifest.too_large(&spec, &texts)
+        } else {
+            None
+        };
+        match reason {
+            Some(reason) => self.emit(Event::HandedToTeam { reason }),
+            None => Ok(()),
+        }
     }
 
     /// While cancelling, ends every task that has no attempt in doubt.
