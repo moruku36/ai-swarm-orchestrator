@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
 
-> Design proposal v0.2 — no running service, adapters, or benchmark claims yet.
+> Design proposal v0.3 — no running service, adapters, or benchmark claims yet.
 
 A **provider-neutral control plane for multi-agent research and engineering**. Give one research question to a coordinator, which decomposes it, routes independent work to existing agents, collects evidence, checks results, and returns a single decision-ready report.
 
@@ -51,6 +51,15 @@ flowchart TB
 
 These are design inputs; no performance replication yet.
 
+## Adaptive management (v0.3)
+
+- **Dynamic team:** bounded worker proposals, centralized DAG and policy checks (SMAT).
+- **Routing:** evaluate stage-aware model choice in shadow mode before live changes (RIVET).
+- **Evidence:** searchable, versioned event records, not lossy summaries (Hatchery).
+- **Governance:** atomic cost reservations, usage reconciliation and stop controls (AWS AgentCore).
+
+See the [adaptive management design](docs/adaptive-management.en.md) for the four sources, limits and evaluation plan. No implementation or live model calls yet.
+
 ## Next milestones
 
 | Milestone | Deliverable |
@@ -67,5 +76,6 @@ Start with one public-paper investigation, not automatic production changes or c
 
 - [Architecture / English](docs/architecture.en.md) · [日本語](docs/architecture.ja.md)
 - [Research plan / English](docs/research.en.md) · [日本語](docs/research.ja.md)
+- [Adaptive management / English](docs/adaptive-management.en.md) · [日本語](docs/adaptive-management.ja.md)
 - [Illustrative run manifest](examples/research-run.json)
 

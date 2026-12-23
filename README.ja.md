@@ -2,7 +2,7 @@
 
 [English](README.md) · [全体設計](docs/architecture.ja.md) · [研究計画](docs/research.ja.md)
 
-> 設計案 v0.2。サービス・接続アダプター・実測評価は未実装です。
+> 設計案 v0.3。サービス・接続アダプター・実測評価は未実装です。
 
 複数のAIエージェントを活用して研究・開発を進めるための、**ベンダー横断型の上位制御基盤（マルチエージェント・オーケストレーションハーネス）**。一つの研究課題から計画を立て、独立した仕事を既存エージェントに分配し、証跡を検証して一つの結論に統合します。
 
@@ -51,6 +51,15 @@ flowchart TB
 
 先行研究を設計に取り入れた段階であり、性能の再現実験は未実施。
 
+## 動的な編成と管理（v0.3）
+
+- **動的編成：** ワーカーから変更提案、中央でDAG・ポリシーを検証（SMAT）。
+- **振り分け：** 実行前の情報を用いて段階別のモデル選択をシャドー評価（RIVET）。
+- **証跡：** 要約だけに頼らず、版付きイベントを検索（Hatchery）。
+- **統制：** 原子的な予算予約・使用量照合・停止制御（AWS AgentCore）。
+
+4つの出典、実行契約と比較実験は[動的編成・証跡管理の設計](docs/adaptive-management.ja.md)を参照。実装・実モデル呼び出しは未実施。
+
 ## 開発段階
 
 | 段階 | 成果物 |
@@ -67,4 +76,5 @@ flowchart TB
 
 - [全体設計](docs/architecture.ja.md) · [English](docs/architecture.en.md)
 - [研究計画](docs/research.ja.md) · [English](docs/research.en.md)
+- [動的編成・証跡管理](docs/adaptive-management.ja.md) · [English](docs/adaptive-management.en.md)
 - [実行マニフェスト例](examples/research-run.json)

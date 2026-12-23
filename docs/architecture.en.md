@@ -1,4 +1,4 @@
-# Architecture v0.2
+# Architecture v0.3
 
 [日本語](architecture.ja.md) · [Home](../README.md)
 
@@ -46,6 +46,10 @@ Choose solo whenever independence is unclear. Local measurements, not thresholds
 Drawing from [Antigravity Swarm](https://antigravity.google/docs/swarm/), publish a scoped task brief with acceptance criteria, allowed directories, dependencies and intended owner to a run-specific board. Board posts: assignment, finding, question, blocker, result, review verdict, response; every post has run/task ID, actor, timestamp and artifact reference. The board is a read model of the authoritative event ledger, not a source of permissions. Agents may ask questions and reference evidence, but direct peer messages cannot create runnable tasks, change policy, or grant authority. Wake workers only for actionable events; use bounded polling for async external adapters, not token-consuming idle conversations. A stale-run monitor marks no-progress / quota wait states, alerts the coordinator and avoids duplicate dispatch.
 
 For edits, allocate isolated working copies/branches and file ownership; the verifier runs tests in a separate copy. Shared read-only base revisions are safe; never share a mutable Git object store across concurrently writing workers. Changes touching overlapping interfaces require explicit coordination. The integration owner applies patches to a candidate integration branch and re-tests the combined result. Actual Git push/merge stays behind an explicit approval gate.
+
+## 2c. Bounded dynamic team management (v0.3)
+
+See [Adaptive management](adaptive-management.en.md). Record worker-originated role/knowledge proposals and accept them only through centralized policy, atomic DAG changes and bounded budgets. Keep accepted unaffected branches and replay recorded route, attempt, rubric and source versions after interruption. Changes invalidating accepted work require separately authorized scope revision. Initial routing is deterministic; evaluate stage-aware scoring in shadow mode. Reserve resources before dispatch and retain unknown reservations until reconciliation. Evidence retrieval is a scoped read model, never a permission source.
 
 ## 3. Run protocol and authoritative state
 

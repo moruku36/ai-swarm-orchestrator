@@ -57,6 +57,10 @@ The [GoogleCloudLabs report (pinned revision)](https://github.com/GoogleCloudLab
 
 These follow-ups remain proposals. Initial runs use fake adapters, synthetic data and zero external calls.
 
+## Adaptive orchestration experiments (v0.3)
+
+See [E4–E6 and source-backed controls](adaptive-management.en.md): matched-budget fixed vs dynamic team proposals, fixed routing vs pre-call shadow routing, and evidence search/replay plus budget reconciliation. Start with synthetic traces, fake adapters and no external calls. The hypotheses are not measured results.
+
 ## Metrics and reporting
 
 - **Quality:** claims validated / claims checked; source recall against rubric; required deliverables completed; contradiction and unsupported claim rates. Label incomplete or blocked runs.
