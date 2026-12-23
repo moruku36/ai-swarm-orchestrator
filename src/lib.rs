@@ -2,6 +2,7 @@
 //! access, no paid calls, and the only adapter is a mock.
 
 pub mod adapter;
+pub mod claude;
 pub mod clock;
 pub mod error;
 pub mod event;

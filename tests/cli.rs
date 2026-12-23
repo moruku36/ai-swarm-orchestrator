@@ -36,7 +36,7 @@ fn live_runs_and_missing_ledgers_are_refused() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("s.db");
     let (code, text) = output(&db, &["run", "examples/research-run.json"]);
-    assert_eq!(code, Some(1), "{text}");
+    assert_eq!(code, Some(2), "{text}");
     assert!(text.contains("--dry-run"));
     assert_eq!(output(&db, &["status", RUN]).0, Some(1));
     assert_eq!(

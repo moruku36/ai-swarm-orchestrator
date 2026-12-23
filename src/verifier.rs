@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::manifest::Manifest;
 
 const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
+/// Shorter quotes match almost any text and so prove nothing.
+const MIN_QUOTE_CHARS: usize = 20;
 
 /// What a worker returns. This is untrusted data: it can only be stored,
 /// checked and quoted, and has no field that affects policy or budget.
@@ -24,12 +26,17 @@ pub struct EvidenceClaim {
     pub text: String,
     /// A manifest source, or `artifact:<sha256>` of a direct dependency.
     pub sources: Vec<String>,
+    /// Verbatim passage from a cited source. Required when the source has a snapshot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote: Option<String>,
 }
 
 /// Deterministic evidence gate. Passing means the output is well formed and
 /// traceable to permitted sources, not that its claims are true.
+/// `snapshots` maps a source to its frozen text.
 pub fn check(
     manifest: &Manifest,
+    snapshots: &BTreeMap<String, String>,
     dependencies: &BTreeMap<String, String>,
     output: &str,
 ) -> Result<WorkerOutput, String> {
@@ -60,6 +67,33 @@ pub fn check(
                 ));
             }
         }
+        let cited: Vec<&String> = claim
+            .sources
+            .iter()
+            .filter_map(|s| snapshots.get(s))
+            .collect();
+        if !cited.is_empty() {
+            let quote = normalize(claim.quote.as_deref().unwrap_or_default());
+            if quote.chars().count() < MIN_QUOTE_CHARS {
+                return Err(format!(
+                    "claim {n} needs a verbatim quote of at least {MIN_QUOTE_CHARS} characters"
+                ));
+            }
+            if !cited.iter().any(|text| normalize(text).contains(&quote)) {
+                return Err(format!(
+                    "claim {n}: the quote does not appear in the cited source"
+                ));
+            }
+        }
     }
     Ok(parsed)
+}
+
+/// Ignores line wrapping and typographic quotes, nothing else.
+fn normalize(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace(['\u{2018}', '\u{2019}'], "'")
+        .replace(['\u{201c}', '\u{201d}'], "\"")
 }

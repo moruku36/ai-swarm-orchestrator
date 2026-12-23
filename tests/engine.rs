@@ -70,7 +70,7 @@ impl Lab {
 
     fn with(m: &Manifest) -> Self {
         let mut lab = Self::new();
-        lab.ledger.create_run(m).unwrap();
+        lab.ledger.create_run(m, &[]).unwrap();
         lab
     }
 
@@ -344,7 +344,7 @@ fn concurrent_schedulers_never_exceed_slots_or_budget() {
     let path = dir.path().join("c.db");
     let open = |p: &Path| Ledger::open(p, Rc::new(SystemClock)).unwrap();
     open(&path)
-        .create_run(&manifest("r", 1000, &tasks))
+        .create_run(&manifest("r", 1000, &tasks), &[])
         .unwrap();
     std::thread::scope(|scope| {
         for _ in 0..6 {
@@ -382,7 +382,9 @@ fn concurrent_schedulers_never_exceed_slots_or_budget() {
 fn gpu_is_exclusive_across_runs_and_survives_a_lost_worker() {
     let gpu: &[T] = &[("g", &[], 0, &["gpu:strata"])];
     let mut lab = Lab::with(&manifest("one", 0, gpu));
-    lab.ledger.create_run(&manifest("two", 0, gpu)).unwrap();
+    lab.ledger
+        .create_run(&manifest("two", 0, gpu), &[])
+        .unwrap();
     lab.claim("one").unwrap();
     assert!(lab.claim("two").is_none());
 
@@ -578,7 +580,7 @@ fn resume_works_from_every_event_boundary() {
         let before = crashed.state("r");
         crashed.clock.advance(3_600_000);
         assert_eq!(
-            crashed.ledger.create_run(&m).unwrap(),
+            crashed.ledger.create_run(&m, &[]).unwrap(),
             CreateOutcome::Resumed
         );
         let mut adapter = crashed.adapter();
@@ -619,7 +621,7 @@ fn finished_run_is_not_executed_again() {
     let mut adapter = lab.adapter();
     lab.drive("r", &mut adapter);
     let events = lab.ledger.events("r").unwrap().len();
-    lab.ledger.create_run(&m).unwrap();
+    lab.ledger.create_run(&m, &[]).unwrap();
     lab.drive("r", &mut adapter);
     assert_eq!(lab.ledger.events("r").unwrap().len(), events);
     assert_eq!(adapter.dispatched().len(), 4);
@@ -628,7 +630,7 @@ fn finished_run_is_not_executed_again() {
 #[test]
 fn changed_scope_needs_a_new_run() {
     let mut lab = Lab::with(&manifest("r", 1000, DIAMOND));
-    let changed = lab.ledger.create_run(&manifest("r", 2000, DIAMOND));
+    let changed = lab.ledger.create_run(&manifest("r", 2000, DIAMOND), &[]);
     assert!(matches!(changed, Err(Error::ScopeChanged(_))));
 }
 
@@ -645,5 +647,50 @@ fn events_are_append_only_and_tampering_is_detected() {
     assert!(conn.execute("DELETE FROM events", []).is_err());
     conn.execute("DROP TRIGGER events_no_update", []).unwrap();
     assert_eq!(conn.execute(edit, []).unwrap(), 1);
-    assert!(matches!(lab.ledger.load("r"), Err(Error::Corrupt { .. })));
+    // Reports read the whole log; state is fully checked when a process opens it.
+    let reopened = Ledger::open(&lab.path(), lab.clock.clone()).unwrap();
+    assert!(matches!(reopened.load("r"), Err(Error::Corrupt { .. })));
+    assert!(matches!(lab.ledger.events("r"), Err(Error::Corrupt { .. })));
+}
+
+// --- Live gate ---
+
+#[test]
+fn network_adapters_need_an_approved_live_run() {
+    let network = Capabilities {
+        name: "claude-cli",
+        read_only: true,
+        uses_network: true,
+    };
+    let dry = manifest("dry", 1000, &[("a", &[], 100, &[])]);
+    let mut lab = Lab::with(&dry);
+    let refused = lab.ledger.claim_next("dry", "w", &network, LEASE);
+    assert!(matches!(refused, Err(Error::Refused(_))));
+
+    let text = "frozen source text".to_string();
+    let mut live = serde_json::to_value(&dry).unwrap();
+    live["run_id"] = json!("live");
+    live["mode"] = json!("live");
+    live["source_snapshots"] = json!([{
+        "source": SOURCE, "path": "p", "sha256": swarm_orchestrator::sha256_hex(text.as_bytes())
+    }]);
+    live["routing"]["adapters"] = json!(["claude-cli"]);
+    live["routing"]["model"] = json!("claude-x");
+    live["budget"]["max_external_calls"] = json!(1);
+    live["budget"]["max_paid_usd"] = json!(1);
+    live["tasks"][0]["adapter"] = json!("claude-cli");
+    live["tasks"][0]["limits"] =
+        json!({"max_tokens": 100, "max_external_calls": 1, "max_paid_usd": 1});
+    let live = Manifest::from_json(&live.to_string()).unwrap();
+    assert!(lab.ledger.create_run(&live, &[]).is_err());
+    lab.ledger.create_run(&live, &[text]).unwrap();
+
+    let refused = lab.ledger.claim_next("live", "w", &network, LEASE);
+    assert!(matches!(refused, Err(Error::Refused(_))));
+    assert!(lab.ledger.approve("live", "other", "owner").is_err());
+    lab.ledger
+        .approve("live", &live.scope_hash().unwrap(), "owner")
+        .unwrap();
+    let claim = lab.ledger.claim_next("live", "w", &network, LEASE);
+    assert!(claim.unwrap().is_some());
 }

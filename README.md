@@ -4,7 +4,7 @@
 
 [Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
 
-> Design v0.3 with an M1 local simulator in Rust. No live adapters, running service, or benchmark claims yet.
+> Design v0.3 with a local simulator (M1) and one read-only Claude adapter (M2, first live run stopped at a cost limit) in Rust. No benchmark claims yet.
 
 A **provider-neutral control plane for multi-agent research and engineering**. Give one research question to a coordinator, which decomposes it, routes independent work to existing agents, collects evidence, checks results, and returns a single decision-ready report.
 
@@ -76,7 +76,23 @@ cargo test
 
 State is stored in `runs/swarm.sqlite3` (change it with `--db` or `SWARM_DB`). Running the same manifest again continues an interrupted run. `swarm run` exits with 0 when completed and 3 when the run is blocked, failed, cancelled or waiting.
 
-Not in the simulator yet: dynamic team proposals, shadow routing, evidence search and the peer board.
+## Live pilot with Claude (M2)
+
+A live run sends the task text and your source snapshots to Anthropic through the installed Claude Code CLI, using its existing login. Every tool is disabled, and `ANTHROPIC_API_KEY` is not passed on.
+
+A live manifest needs `"mode": "live"`, adapter `claude-cli`, an exact `routing.model`, per-task limits, and a `source_snapshots` entry (`source`, `path`, `sha256`) with frozen text for each source. The code allows at most 12 calls and 5 USD per run. Use public or synthetic data only.
+
+```sh
+swarm plan my-run.json                               # shows the limits and scope hash
+swarm run my-run.json --live --approve <scope-hash>  # approves exactly that scope
+```
+
+- Changing anything in the manifest changes the hash and needs a new approval.
+- Each claim that cites a source must quote it word for word, and the quote is checked against the snapshot. This does not check that the source supports the claim.
+- USD figures are estimates from the CLI, not a bill. A single call can pass its limit: in the first live run a 0.30 USD task reached 0.42 USD before the CLI stopped it. Leave headroom.
+- Usage of a killed or crashed call is unknown, so its full reservation stays counted.
+
+Not implemented yet: dynamic team proposals, shadow routing, evidence search and the peer board.
 
 ## Next milestones
 
@@ -84,7 +100,7 @@ Not in the simulator yet: dynamic team proposals, shadow routing, evidence searc
 |---|---|
 | M0 | Design, contracts, synthetic workload and evaluation plan (this repository) |
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
-| M2 | One existing authorized mailbox transport and one model endpoint, read-only pilot |
+| M2 | One model endpoint, read-only pilot (Claude adapter works; no live run has completed yet); one existing authorized mailbox transport |
 | M3 | Two or three specialized workers, verifier, bounded comparison |
 | M4 | Private dashboard and approval queue; add providers individually |
 

@@ -38,7 +38,7 @@ fn scope_hash_ignores_formatting_only() {
 #[test]
 fn closed_gates_stay_closed() {
     for (pointer, value, message) in [
-        ("/mode", json!("live"), "mode"),
+        ("/mode", json!("live"), "live run"),
         ("/approval/live_run", json!(true), "approval"),
         ("/approval/submit", json!(true), "approval"),
         ("/budget/max_external_calls", json!(1), "max_external_calls"),
@@ -57,6 +57,7 @@ fn closed_gates_stay_closed() {
             "side_effects",
         ),
         ("/routing/adapters", json!(["mock", "openai"]), "adapters"),
+        ("/routing/adapters", json!(["claude-cli"]), "adapters"),
         ("/data_classification", json!("private"), "classification"),
         ("/gates/evidence_required", json!(false), "gates"),
         (
@@ -105,4 +106,51 @@ fn unknown_fields_and_unbudgeted_tokens_are_rejected() {
     m["tasks"][0]["limits"] = json!({"max_tokens": 1});
     let error = Manifest::from_json(&m.to_string()).unwrap_err().to_string();
     assert!(error.contains("limits exceed"), "{error}");
+}
+
+fn live() -> Value {
+    let mut m: Value = serde_json::from_str(EXAMPLE).unwrap();
+    let source = m["sources"][0].clone();
+    m["mode"] = json!("live");
+    m["source_snapshots"] = json!([{"source": source, "path": "p.txt", "sha256": "00"}]);
+    m["routing"]["adapters"] = json!(["claude-cli"]);
+    m["routing"]["model"] = json!("claude-sonnet-5-6");
+    m["budget"]["max_external_calls"] = json!(5);
+    m["budget"]["max_paid_usd"] = json!(2);
+    m["budget"]["max_total_tokens"] = json!(1000);
+    for t in m["tasks"].as_array_mut().unwrap() {
+        t["adapter"] = json!("claude-cli");
+        t["limits"] = json!({"max_tokens": 100, "max_external_calls": 1, "max_paid_usd": 0.4});
+    }
+    m
+}
+
+#[test]
+fn live_mode_needs_model_snapshots_and_tight_limits() {
+    Manifest::from_json(&live().to_string()).unwrap();
+    for (pointer, value, message) in [
+        ("/routing/model", json!(null), "routing.model"),
+        ("/routing/model", json!("sonnet"), "routing.model"),
+        ("/routing/adapters", json!(["mock"]), "adapters"),
+        ("/source_snapshots", json!([]), "source_snapshots"),
+        (
+            "/budget/max_external_calls",
+            json!(13),
+            "max_external_calls",
+        ),
+        ("/budget/max_external_calls", json!(0), "max_external_calls"),
+        ("/budget/max_paid_usd", json!(5.01), "max_paid_usd"),
+        ("/budget/max_paid_usd", json!(0), "max_paid_usd"),
+        ("/tasks/0/limits/max_external_calls", json!(0), "live task"),
+        ("/tasks/0/limits/max_paid_usd", json!(0), "live task"),
+        ("/tasks/0/limits/max_paid_usd", json!(3), "limits exceed"),
+        ("/data_classification", json!("private"), "classification"),
+        ("/approval/live_run", json!(true), "approval"),
+        ("/routing/allow_fallback", json!(true), "allow_fallback"),
+    ] {
+        let mut m = live();
+        *m.pointer_mut(pointer).unwrap() = value;
+        let error = Manifest::from_json(&m.to_string()).unwrap_err().to_string();
+        assert!(error.contains(message), "{pointer}: {error}");
+    }
 }

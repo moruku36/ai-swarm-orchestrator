@@ -50,6 +50,7 @@ pub enum RunStatus {
 pub struct Receipt {
     pub fence: u64,
     pub artifact: String,
+    pub models: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -81,6 +82,7 @@ pub struct Hold {
 pub struct RunState {
     pub manifest: Manifest,
     pub scope_hash: String,
+    pub approved: bool,
     pub tasks: BTreeMap<String, Task>,
     pub cancel_reason: Option<String>,
     pub committed: Usage,
@@ -119,6 +121,7 @@ impl RunState {
         Ok(Self {
             manifest: (**manifest).clone(),
             scope_hash: scope_hash.clone(),
+            approved: false,
             tasks: manifest
                 .tasks
                 .iter()
@@ -139,6 +142,12 @@ impl RunState {
         match event {
             Event::RunCreated { .. } => {
                 return Err(Error::Refused("run_created appears twice".into()));
+            }
+            Event::RunApproved { scope_hash, .. } => {
+                if *scope_hash != self.scope_hash {
+                    return Err(Error::Refused("approval is for a different scope".into()));
+                }
+                self.approved = true;
             }
             Event::TaskReady { task } | Event::TaskCancelled { task } => {
                 let to = if matches!(event, Event::TaskReady { .. }) {
@@ -181,6 +190,7 @@ impl RunState {
                 fence,
                 artifact,
                 usage,
+                models,
             } => {
                 let claim = self.running(task, *fence)?.clone();
                 self.settle(&claim, *usage);
@@ -189,6 +199,7 @@ impl RunState {
                 t.receipt = Some(Receipt {
                     fence: *fence,
                     artifact: artifact.clone(),
+                    models: models.clone(),
                 });
             }
             Event::ReceiptRejected { .. } => self.rejected_receipts += 1,
