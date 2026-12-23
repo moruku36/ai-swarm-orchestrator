@@ -2,8 +2,6 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::manifest::Manifest;
-
 const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
 /// Shorter quotes match almost any text and so prove nothing.
 const MIN_QUOTE_CHARS: usize = 20;
@@ -33,9 +31,9 @@ pub struct EvidenceClaim {
 
 /// Deterministic evidence gate. Passing means the output is well formed and
 /// traceable to permitted sources, not that its claims are true.
-/// `snapshots` maps a source to its frozen text.
+/// `sources` are those the task may cite. `snapshots` maps a source to its frozen text.
 pub fn check(
-    manifest: &Manifest,
+    sources: &[String],
     snapshots: &BTreeMap<String, String>,
     dependencies: &BTreeMap<String, String>,
     output: &str,
@@ -57,7 +55,7 @@ pub fn check(
             return Err(format!("claim {n} cites no source"));
         }
         for source in &claim.sources {
-            let known = manifest.sources.contains(source)
+            let known = sources.contains(source)
                 || source
                     .strip_prefix("artifact:")
                     .is_some_and(|hash| dependencies.values().any(|d| d == hash));

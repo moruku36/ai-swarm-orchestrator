@@ -91,6 +91,13 @@ fn arms_that_differ_in_more_than_tasks_are_refused() {
         ),
         (|s, _, _| s["repetitions"] = json!(6), "repetitions"),
         (
+            |_, t, _| {
+                t["solo_first"] = t["tasks"][0].clone();
+                t["solo_first"]["id"] = json!("solo");
+            },
+            "solo_first is not supported",
+        ),
+        (
             |s, _, _| s["budget"]["max_paid_usd"] = json!(10.01),
             "budget must not exceed",
         ),

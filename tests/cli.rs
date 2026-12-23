@@ -87,3 +87,17 @@ fn cancel_from_another_process_stops_the_run() {
             .contains("Cancelled (simulated)")
     );
 }
+
+#[test]
+fn solo_first_example_runs_one_worker_and_says_why() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("s.db");
+    let file = "examples/solo-first.json";
+    let (code, plan) = output(&db, &["plan", file]);
+    assert_eq!(code, Some(0), "{plan}");
+    assert!(plan.contains("First:  solo, alone.") && !plan.contains("may exceed"));
+    let (code, text) = output(&db, &["run", file, "--dry-run"]);
+    assert_eq!(code, Some(0), "{text}");
+    assert!(text.contains("solo             Accepted   attempts=1"));
+    assert!(text.contains("report           Planned    attempts=0  not needed"));
+}

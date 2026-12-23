@@ -1,0 +1,140 @@
+{
+  "schema_version": "0.3-proposal",
+  "run_id": "solo-first-001",
+  "mode": "dry_run",
+  "goal": "Compare a public paper's stated contribution, experimental controls and limitations",
+  "data_classification": "public",
+  "sources": [
+    "https://arxiv.org/abs/2411.04468"
+  ],
+  "budget": {
+    "max_external_calls": 0,
+    "max_paid_usd": 0,
+    "max_concurrent_workers": 2,
+    "max_review_rounds": 1,
+    "max_runtime_seconds": 300,
+    "reservation_policy": "atomic_reservation_and_reconciliation",
+    "unknown_usage": "hold_reservation",
+    "max_total_tokens": 70000
+  },
+  "routing": {
+    "allow_fallback": false,
+    "adapters": [
+      "mock"
+    ],
+    "allow_external_side_effects": false,
+    "mode": "deterministic_baseline_shadow_scoring",
+    "replay_recorded_decisions": true
+  },
+  "solo_first": {
+    "id": "solo",
+    "role": "researcher",
+    "depends_on": [],
+    "adapter": "mock",
+    "output": "verified report and measured usage",
+    "limits": {
+      "max_tokens": 10000
+    }
+  },
+  "tasks": [
+    {
+      "id": "scope",
+      "role": "planner",
+      "depends_on": [],
+      "adapter": "mock",
+      "output": "fixed rubric and questions",
+      "limits": {
+        "max_tokens": 10000
+      }
+    },
+    {
+      "id": "method",
+      "role": "researcher",
+      "depends_on": [
+        "scope"
+      ],
+      "adapter": "mock",
+      "output": "method claims and cited source sections",
+      "limits": {
+        "max_tokens": 10000
+      },
+      "sources": [
+        "https://arxiv.org/abs/2411.04468"
+      ]
+    },
+    {
+      "id": "evaluation",
+      "role": "researcher",
+      "depends_on": [
+        "scope"
+      ],
+      "adapter": "mock",
+      "output": "evaluation claims and cited source sections",
+      "limits": {
+        "max_tokens": 10000
+      },
+      "sources": [
+        "https://arxiv.org/abs/2411.04468"
+      ]
+    },
+    {
+      "id": "verify",
+      "role": "verifier",
+      "depends_on": [
+        "method",
+        "evaluation"
+      ],
+      "adapter": "mock",
+      "output": "claim-by-claim verdicts and unresolved items",
+      "limits": {
+        "max_tokens": 10000
+      }
+    },
+    {
+      "id": "report",
+      "role": "synthesizer",
+      "depends_on": [
+        "verify"
+      ],
+      "adapter": "mock",
+      "output": "verified report and measured usage",
+      "limits": {
+        "max_tokens": 10000
+      }
+    }
+  ],
+  "approval": {
+    "live_run": false,
+    "publish": false,
+    "change_permissions": false,
+    "submit": false
+  },
+  "topology": {
+    "requested": "centralized",
+    "task_type": "decomposable_research",
+    "fallback": "solo_if_planner_finds_sequential_dependencies",
+    "max_specialist_slots": 2,
+    "peer_board": "read_model_of_event_ledger",
+    "replan_scope": "unfinished_branches_only",
+    "dynamic_proposals": {
+      "enabled_in_simulation": true,
+      "max_accepted_changes": 2,
+      "authority": "central_scheduler",
+      "replan_scope": "unfinished_branches_only",
+      "requires_expected_graph_and_knowledge_versions": true
+    }
+  },
+  "gates": {
+    "independent_rubric": true,
+    "immutable_source_versions": true,
+    "structured_state": true,
+    "evidence_required": true,
+    "hidden_acceptance_tests": "engineering_runs_only",
+    "require_exact_attempt_rubric_source_dependency_versions": true
+  },
+  "evidence_memory": {
+    "source_of_truth": "versioned_event_ledger",
+    "search": "scoped_redacted_read_model",
+    "approval_from_search": false
+  }
+}

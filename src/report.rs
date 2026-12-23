@@ -20,6 +20,8 @@ pub struct PlanReport {
     pub mode: Mode,
     pub model: Option<String>,
     pub scope_hash: String,
+    /// Tried before the stages, which run only if it hands over.
+    pub solo_first: Option<String>,
     pub stages: Vec<Vec<String>>,
     pub concurrent_slots: usize,
     pub budget_limit: Usage,
@@ -51,6 +53,7 @@ impl PlanReport {
             mode: manifest.mode,
             model: manifest.routing.model.clone(),
             scope_hash: manifest.scope_hash()?,
+            solo_first: manifest.solo_first.as_ref().map(|t| t.id.clone()),
             stages: manifest
                 .stages()
                 .map_err(|t| crate::Error::InvalidManifest(vec![format!("cycle: {t:?}")]))?,
@@ -63,18 +66,30 @@ impl PlanReport {
 
     pub fn text(&self) -> String {
         let mut out = format!(
-            "Run:    {}\nScope:  {}\nSlots:  {}\nBudget: {}\nPlan:   {} (one attempt per task)\n",
+            "Run:    {}\nScope:  {}\nSlots:  {}\nBudget: {}\nPlan:   {} ({})\n",
             self.run_id,
             self.scope_hash,
             self.concurrent_slots,
             self.budget_limit,
-            self.planned_usage
+            self.planned_usage,
+            if self.solo_first.is_some() {
+                "at most, if the team takes over"
+            } else {
+                "one attempt per task"
+            }
         );
         if self.mode == Mode::Live {
             let _ = writeln!(
                 out,
                 "Model:  {} (LIVE: sends task text and source snapshots to Anthropic)",
                 self.model.as_deref().unwrap_or("none")
+            );
+        }
+        if let Some(id) = &self.solo_first {
+            let _ = writeln!(
+                out,
+                "First:  {id}, alone. The stages below run only if its answer fails the \
+                 evidence gate or its sources are too large"
             );
         }
         for (i, stage) in self.stages.iter().enumerate() {
@@ -102,6 +117,8 @@ pub struct RunReport {
     pub goal: String,
     pub scope_hash: String,
     pub cancel_reason: Option<String>,
+    /// Why the solo task handed over to the team, if it did.
+    pub handed_over: Option<String>,
     pub usage: UsageReport,
     pub rejected_receipts: u32,
     pub events: usize,
@@ -133,7 +150,7 @@ impl RunReport {
     pub fn new(ledger: &Ledger, run_id: &str) -> Result<Self> {
         let state: RunState = ledger.load(run_id)?;
         let mut tasks = Vec::new();
-        for spec in &state.manifest.tasks {
+        for spec in state.manifest.all_tasks() {
             let t = &state.tasks[&spec.id];
             let output = match &t.accepted_artifact {
                 Some(hash) => Some(serde_json::from_str(&ledger.artifact(hash)?)?),
@@ -154,6 +171,11 @@ impl RunReport {
                         Some("lease expired; run again to continue".to_string())
                     }
                     None if t.state == TaskState::Accepted => None,
+                    None if t.state == TaskState::Planned
+                        && state.status() == RunStatus::Completed =>
+                    {
+                        Some("not needed".into())
+                    }
                     None => t.last_error.clone(),
                 },
                 artifact: t.accepted_artifact.clone(),
@@ -168,6 +190,7 @@ impl RunReport {
             goal: state.manifest.goal.clone(),
             scope_hash: state.scope_hash.clone(),
             cancel_reason: state.cancel_reason.clone(),
+            handed_over: state.handed_over.clone(),
             usage: UsageReport {
                 limit: state.manifest.budget.limit(),
                 committed: state.committed,
@@ -189,6 +212,9 @@ impl RunReport {
         );
         if let Some(reason) = &self.cancel_reason {
             let _ = writeln!(out, "Cancelled because: {}", clean(reason));
+        }
+        if let Some(reason) = &self.handed_over {
+            let _ = writeln!(out, "Handed over to the team: {}", clean(reason));
         }
         for t in &self.tasks {
             let _ = write!(
@@ -224,6 +250,9 @@ impl RunReport {
         );
         if let Some(reason) = &self.cancel_reason {
             let _ = writeln!(out, "- Cancelled because: {}", clean(reason));
+        }
+        if let Some(reason) = &self.handed_over {
+            let _ = writeln!(out, "- Handed over to the team: {}", clean(reason));
         }
         let _ = write!(
             out,

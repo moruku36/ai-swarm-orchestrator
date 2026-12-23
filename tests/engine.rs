@@ -554,6 +554,22 @@ fn claims_may_only_cite_approved_sources() {
 
 // --- Restart, replay and integrity ---
 
+/// A copy of a ledger that stopped after `keep` events.
+fn crashed_after(source: &Path, keep: usize) -> Lab {
+    let crashed = Lab::new();
+    let conn = rusqlite::Connection::open(crashed.path()).unwrap();
+    conn.execute("ATTACH ?1 AS src", [source.to_str().unwrap()])
+        .unwrap();
+    conn.execute(
+        "INSERT INTO events SELECT * FROM src.events WHERE seq <= ?1",
+        [keep as i64],
+    )
+    .unwrap();
+    conn.execute("INSERT INTO artifacts SELECT * FROM src.artifacts", [])
+        .unwrap();
+    crashed
+}
+
 #[test]
 fn resume_works_from_every_event_boundary() {
     let m = manifest("r", 1000, DIAMOND);
@@ -564,18 +580,7 @@ fn resume_works_from_every_event_boundary() {
     let source = lab.path();
 
     for keep in 1..=full {
-        let mut crashed = Lab::new();
-        let conn = rusqlite::Connection::open(crashed.path()).unwrap();
-        conn.execute("ATTACH ?1 AS src", [source.to_str().unwrap()])
-            .unwrap();
-        conn.execute(
-            "INSERT INTO events SELECT * FROM src.events WHERE seq <= ?1",
-            [keep as i64],
-        )
-        .unwrap();
-        conn.execute("INSERT INTO artifacts SELECT * FROM src.artifacts", [])
-            .unwrap();
-        drop(conn);
+        let mut crashed = crashed_after(&source, keep);
 
         let before = crashed.state("r");
         crashed.clock.advance(3_600_000);
@@ -707,7 +712,7 @@ fn quote_feedback_says_what_to_fix() {
     let result = |quote: Option<&str>| {
         let claim = serde_json::json!({"text": "t", "sources": [source], "quote": quote});
         let output = serde_json::json!({"claims": [claim]}).to_string();
-        check(&manifest, &snapshots, &Default::default(), &output).map(|_| ())
+        check(&manifest.sources, &snapshots, &Default::default(), &output).map(|_| ())
     };
     assert!(result(None).unwrap_err().contains("has no quote"));
     let short = result(Some("Fir | 17.5 | 760")).unwrap_err();
@@ -716,4 +721,240 @@ fn quote_feedback_says_what_to_fix() {
     assert!(absent.contains("does not appear"));
     // Following the advice works.
     result(Some("Fir | 17.5 | 760\nGorse | 15.0 | 718")).unwrap();
+}
+
+// --- One worker first, the team only if needed ---
+
+/// The diamond as a team behind one worker that tries first.
+fn solo_first(max_tokens: u64) -> Manifest {
+    let mut m = manifest("r", max_tokens, DIAMOND);
+    m.solo_first = manifest("x", 1000, &[("solo", &[], 100, &[])]).tasks.pop();
+    m.validate().unwrap();
+    m
+}
+
+const TEAM: [&str; 4] = ["plan", "left", "right", "join"];
+
+#[test]
+fn an_accepted_solo_answer_ends_the_run_without_the_team() {
+    // The first answer is sent back once: a revision is not a handover.
+    for faults in [0, 1] {
+        let mut lab = Lab::with(&solo_first(1000));
+        let mut adapter = lab.adapter();
+        if faults == 1 {
+            adapter = adapter.with_fault("solo", 1, Fault::NoEvidence);
+        }
+        let settled = lab.drive("r", &mut adapter);
+        assert_eq!(settled, Settled::Status(RunStatus::Completed));
+        assert_eq!(adapter.dispatched(), vec!["solo"; faults + 1]);
+        let s = lab.state("r");
+        assert_eq!(s.handed_over, None);
+        assert!(TEAM.iter().all(|t| s.tasks[*t].state == TaskState::Planned));
+        assert_eq!(lab.claim("r"), None, "the team must not start later");
+        assert!(!lab.ledger.request_cancel("r", "owner", "late").unwrap());
+    }
+}
+
+#[test]
+fn a_rejected_solo_answer_hands_over_once() {
+    let mut lab = Lab::with(&solo_first(1000));
+    let mut adapter = lab
+        .adapter()
+        .with_fault("solo", 1, Fault::NoEvidence)
+        .with_fault("solo", 2, Fault::NoEvidence);
+    let settled = lab.drive("r", &mut adapter);
+    assert_eq!(settled, Settled::Status(RunStatus::Completed));
+    assert_eq!(
+        adapter.dispatched(),
+        ["solo", "solo", "plan", "left", "right", "join"]
+    );
+    let s = lab.state("r");
+    assert!(s.handed_over.unwrap().contains("cites no source"));
+    // One budget covers both phases.
+    assert_eq!(s.committed.tokens, 300);
+    let handovers = count(&lab.ledger, "r", |e| {
+        matches!(e, Event::HandedToTeam { .. })
+    });
+    assert_eq!(handovers, 1);
+    let retry = lab
+        .ledger
+        .resolve("r", "solo", Resolution::Retry, "owner", "");
+    assert!(retry.unwrap_err().to_string().contains("handed over"));
+}
+
+#[test]
+fn the_team_stays_within_what_the_solo_attempts_left() {
+    // Two solo attempts, plan and one branch use 200 of 250, so the other
+    // branch cannot reserve its 100.
+    let mut lab = Lab::with(&solo_first(250));
+    let mut adapter = lab
+        .adapter()
+        .with_fault("solo", 1, Fault::NoEvidence)
+        .with_fault("solo", 2, Fault::NoEvidence);
+    let settled = lab.drive("r", &mut adapter);
+    assert_eq!(settled, Settled::Status(RunStatus::Blocked));
+    let s = lab.state("r");
+    assert!(s.exposure().tokens <= 250);
+    assert_eq!(s.committed.tokens, 200);
+    assert_eq!(
+        s.tasks["right"].block.as_ref().unwrap().0,
+        BlockKind::Budget
+    );
+}
+
+#[test]
+fn problems_a_team_would_share_do_not_hand_over() {
+    for (fault, status) in [
+        (Fault::Fail, RunStatus::Failed),
+        (Fault::RefuseSubmit, RunStatus::Failed),
+        (Fault::ExceedReservation, RunStatus::Blocked),
+        (Fault::LoseContact, RunStatus::Blocked),
+        (Fault::AmbiguousSubmit, RunStatus::Blocked),
+    ] {
+        let mut lab = Lab::with(&solo_first(1000));
+        let mut adapter = lab
+            .adapter()
+            .with_fault("solo", 1, fault)
+            .with_fault("solo", 2, fault);
+        let settled = lab.drive("r", &mut adapter);
+        assert_eq!(settled, Settled::Status(status), "{fault:?}");
+        assert!(adapter.dispatched().iter().all(|t| *t == "solo"));
+        assert_eq!(lab.state("r").handed_over, None, "{fault:?}");
+    }
+    // Too little budget for even the solo task.
+    let mut m = solo_first(1000);
+    m.budget.max_total_tokens = 150;
+    let mut lab = Lab::with(&m);
+    let mut adapter = lab.adapter().with_fault("solo", 1, Fault::NoEvidence);
+    let settled = lab.drive("r", &mut adapter);
+    assert_eq!(
+        settled,
+        Settled::Status(RunStatus::Completed),
+        "50 + 100 fit"
+    );
+    m.budget.max_total_tokens = 149;
+    let mut lab = Lab::with(&m);
+    let mut adapter = lab.adapter().with_fault("solo", 1, Fault::NoEvidence);
+    let settled = lab.drive("r", &mut adapter);
+    assert_eq!(settled, Settled::Status(RunStatus::Blocked));
+    assert_eq!(lab.state("r").handed_over, None);
+}
+
+/// Two sources of 40 estimated tokens each. The solo task reads both and the
+/// team's tasks one each, except `join`.
+fn split_sources(solo_limit: u64) -> (Manifest, Vec<String>) {
+    let texts = vec!["a".repeat(160), "b".repeat(160)];
+    let mut m = solo_first(2000);
+    m.sources = vec!["doc:a".into(), "doc:b".into()];
+    m.source_snapshots = serde_json::from_value(json!([
+        {"source": "doc:a", "path": "a", "sha256": swarm_orchestrator::sha256_hex(texts[0].as_bytes())},
+        {"source": "doc:b", "path": "b", "sha256": swarm_orchestrator::sha256_hex(texts[1].as_bytes())}
+    ]))
+    .unwrap();
+    m.solo_first.as_mut().unwrap().limits.max_tokens = solo_limit;
+    for t in &mut m.tasks {
+        t.sources = Some(vec![if t.id == "right" { "doc:b" } else { "doc:a" }.into()]);
+    }
+    (m, texts)
+}
+
+#[test]
+fn sources_too_large_for_one_worker_go_straight_to_the_team() {
+    // Both texts, read twice, take 160 tokens.
+    for (limit, first) in [(160, "solo"), (159, "plan")] {
+        let (m, texts) = split_sources(limit);
+        let mut lab = Lab::new();
+        lab.ledger.create_run(&m, &texts).unwrap();
+        let mut adapter = lab.adapter();
+        let settled = lab.drive("r", &mut adapter);
+        assert_eq!(settled, Settled::Status(RunStatus::Completed));
+        assert_eq!(adapter.dispatched()[0], first);
+        let s = lab.state("r");
+        assert_eq!(s.handed_over.is_some(), first == "plan");
+        if first == "plan" {
+            assert!(s.handed_over.unwrap().contains("160 tokens"));
+            // The mock quotes what it was given: only its own part.
+            let artifact = s.tasks["right"].accepted_artifact.clone().unwrap();
+            let output = lab.ledger.artifact(&artifact).unwrap();
+            assert!(output.contains("bbbb") && !output.contains("aaaa"));
+        }
+    }
+    let (mut m, texts) = split_sources(159);
+    m.tasks[1].sources = None;
+    let error = Lab::new().ledger.create_run(&m, &texts).unwrap_err();
+    assert!(error.to_string().contains("'left' is limited to 100"));
+}
+
+#[test]
+fn a_task_may_not_cite_a_source_it_was_not_given() {
+    let (m, texts) = split_sources(159);
+    let mut lab = Lab::new();
+    lab.ledger.create_run(&m, &texts).unwrap();
+    let claim = lab.claim("r").unwrap();
+    assert_eq!(claim.task, "plan");
+    let quote = "b".repeat(30);
+    let output = json!({"claims": [{"text": "x", "sources": ["doc:b"], "quote": quote}]});
+    lab.ledger
+        .submit(
+            "r",
+            &WorkerReceipt::new(&claim, output.to_string(), tokens(1)),
+        )
+        .unwrap();
+    lab.ledger.review("r").unwrap();
+    let error = lab.state("r").tasks["plan"].last_error.clone().unwrap();
+    assert!(error.contains("outside the approved scope"), "{error}");
+}
+
+#[test]
+fn a_handover_survives_a_crash_at_every_event() {
+    let m = solo_first(2000);
+    let mut lab = Lab::with(&m);
+    let faulty = |lab: &Lab| {
+        (1..=4).fold(lab.adapter(), |a, n| {
+            a.with_fault("solo", n, Fault::NoEvidence)
+        })
+    };
+    let mut adapter = faulty(&lab);
+    lab.drive("r", &mut adapter);
+    let full = lab.ledger.events("r").unwrap().len();
+    for keep in 1..=full {
+        let mut crashed = crashed_after(&lab.path(), keep);
+        let before = crashed.state("r");
+        crashed.clock.advance(3_600_000);
+        let mut adapter = faulty(&crashed);
+        let settled = crashed.drive("r", &mut adapter);
+        assert_eq!(settled, Settled::Status(RunStatus::Completed), "{keep}");
+        let handovers = count(&crashed.ledger, "r", |e| {
+            matches!(e, Event::HandedToTeam { .. })
+        });
+        assert_eq!(handovers, 1, "crash after event {keep}");
+        if before.handed_over.is_some() {
+            assert!(!adapter.dispatched().contains(&"solo"));
+        }
+    }
+}
+
+#[test]
+fn cancelling_works_in_both_phases() {
+    let mut lab = Lab::with(&solo_first(1000));
+    let claim = lab.claim("r").unwrap();
+    assert!(lab.ledger.request_cancel("r", "owner", "stop").unwrap());
+    assert_eq!(lab.state("r").status(), RunStatus::Cancelling);
+    lab.ledger.fail("r", &claim, "stopped", tokens(0)).unwrap();
+    assert_eq!(lab.state("r").status(), RunStatus::Cancelled);
+
+    let mut lab = Lab::with(&solo_first(1000));
+    for _ in 0..2 {
+        let claim = lab.claim("r").unwrap();
+        lab.ledger
+            .submit("r", &WorkerReceipt::new(&claim, "{}".into(), tokens(1)))
+            .unwrap();
+        lab.ledger.review("r").unwrap();
+    }
+    assert_eq!(lab.state("r").status(), RunStatus::Active, "handover due");
+    let claim = lab.claim("r").unwrap();
+    assert_eq!(claim.task, "plan");
+    assert!(lab.ledger.request_cancel("r", "owner", "stop").unwrap());
+    lab.ledger.fail("r", &claim, "stopped", tokens(0)).unwrap();
+    assert_eq!(lab.state("r").status(), RunStatus::Cancelled);
 }

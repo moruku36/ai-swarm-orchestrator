@@ -11,6 +11,9 @@ const MAX_REVIEW_ROUNDS: u32 = 1;
 // Ceilings for the live pilot. A manifest may only ask for less.
 const LIVE_MAX_CALLS: u64 = 12;
 const LIVE_MAX_PAID: MicroUsd = MicroUsd(5_000_000);
+/// One call can count its input twice, because the structured answer may take a
+/// second turn. Seen in a live run.
+const READS_PER_CALL: u64 = 2;
 pub const MOCK_ADAPTER: &str = "mock";
 pub const CLAUDE_ADAPTER: &str = "claude-cli";
 
@@ -31,6 +34,11 @@ pub struct Manifest {
     pub source_snapshots: Vec<SourceSnapshot>,
     pub budget: Budget,
     pub routing: Routing,
+    /// One worker that tries the whole goal first. `tasks` is then a team that
+    /// starts only if its answer fails the evidence gate or its sources are too
+    /// large for it. If its answer is accepted, the run is complete.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solo_first: Option<TaskSpec>,
     pub tasks: Vec<TaskSpec>,
     pub approval: Approval,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -131,6 +139,9 @@ pub struct TaskSpec {
     pub role: String,
     pub depends_on: Vec<String>,
     pub adapter: String,
+    /// The part of the run's sources this task may read and cite. Absent: all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sources: Option<Vec<String>>,
     pub output: String,
     /// Upper bound reserved before each attempt is dispatched.
     #[serde(default)]
@@ -293,7 +304,34 @@ impl Manifest {
     }
 
     pub fn task(&self, id: &str) -> Option<&TaskSpec> {
-        self.tasks.iter().find(|t| t.id == id)
+        self.all_tasks().find(|t| t.id == id)
+    }
+
+    /// The solo task, if any, followed by the team's tasks.
+    pub fn all_tasks(&self) -> impl Iterator<Item = &TaskSpec> {
+        self.solo_first.iter().chain(&self.tasks)
+    }
+
+    pub fn sources_of<'a>(&'a self, task: &'a TaskSpec) -> &'a [String] {
+        task.sources.as_deref().unwrap_or(&self.sources)
+    }
+
+    /// Why a task's sources cannot fit its token limit, or None if they can.
+    pub fn too_large(
+        &self,
+        task: &TaskSpec,
+        snapshots: &BTreeMap<String, String>,
+    ) -> Option<String> {
+        let sources = self.sources_of(task).iter();
+        let texts = sources.filter_map(|s| snapshots.get(s));
+        let need = READS_PER_CALL * texts.map(|t| estimate_tokens(t)).sum::<u64>();
+        let limit = task.limits.max_tokens;
+        (need > limit).then(|| {
+            format!(
+                "reading the sources takes about {need} tokens, but task '{}' is limited to {limit}",
+                task.id
+            )
+        })
     }
 
     pub fn slots(&self) -> usize {
@@ -304,10 +342,12 @@ impl Manifest {
         self.budget.max_concurrent_workers.min(specialist) as usize
     }
 
-    /// Worst case for one attempt of every task.
+    /// Worst case for one attempt of every task. A solo task that hands over
+    /// has also used its revisions.
     pub fn planned_usage(&self) -> Usage {
-        self.tasks
-            .iter()
+        let solo = self.solo_first.iter();
+        let solo = solo.flat_map(|t| (0..=self.budget.max_review_rounds).map(move |_| t));
+        solo.chain(&self.tasks)
             .fold(Usage::default(), |sum, t| sum.plus(t.limits.as_usage()))
     }
 
@@ -406,7 +446,7 @@ impl Manifest {
                         format!("source '{s}' needs an entry in source_snapshots"),
                     );
                 }
-                for t in &self.tasks {
+                for t in self.all_tasks() {
                     let l = &t.limits;
                     require(
                         l.max_external_calls == 1 && l.max_tokens > 0 && l.max_paid.0 > 0,
@@ -486,8 +526,18 @@ impl Manifest {
             format!("tasks must contain 1-{MAX_TASKS} entries"),
         );
         let ids: BTreeSet<&str> = self.tasks.iter().map(|t| t.id.as_str()).collect();
-        require(ids.len() == self.tasks.len(), "duplicate task id".into());
-        for t in &self.tasks {
+        let solo_id = self.solo_first.as_ref().map(|t| t.id.as_str());
+        require(
+            ids.len() == self.tasks.len() && solo_id.is_none_or(|id| !ids.contains(id)),
+            "duplicate task id".into(),
+        );
+        require(
+            self.solo_first
+                .as_ref()
+                .is_none_or(|t| t.depends_on.is_empty()),
+            "solo_first cannot depend on other tasks".into(),
+        );
+        for t in self.all_tasks() {
             let id = &t.id;
             require(
                 valid_id(id),
@@ -504,6 +554,14 @@ impl Manifest {
                 require(
                     ids.contains(d.as_str()),
                     format!("task '{id}': unknown dependency '{d}'"),
+                );
+            }
+            if let Some(sources) = &t.sources {
+                require(
+                    !sources.is_empty()
+                        && all_unique(sources)
+                        && sources.iter().all(|s| self.sources.contains(s)),
+                    format!("task '{id}': sources must be a non-empty part of the run's sources"),
                 );
             }
             require(
@@ -538,6 +596,12 @@ impl Manifest {
             Err(Error::InvalidManifest(problems))
         }
     }
+}
+
+/// Rough on purpose: about four ASCII characters or one other character each.
+fn estimate_tokens(text: &str) -> u64 {
+    let ascii = text.bytes().filter(u8::is_ascii).count() as u64;
+    ascii.div_ceil(4) + text.chars().filter(|c| !c.is_ascii()).count() as u64
 }
 
 pub(crate) fn valid_id(id: &str) -> bool {

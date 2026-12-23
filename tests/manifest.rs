@@ -154,3 +154,35 @@ fn live_mode_needs_model_snapshots_and_tight_limits() {
         assert!(error.contains(message), "{pointer}: {error}");
     }
 }
+
+#[test]
+fn solo_first_and_task_sources_are_validated() {
+    let solo_example = include_str!("../examples/solo-first.json");
+    let original: Value = serde_json::from_str(solo_example).unwrap();
+    Manifest::from_json(solo_example).unwrap();
+    for (pointer, value, message) in [
+        ("/solo_first/id", json!("report"), "duplicate task id"),
+        ("/solo_first/depends_on", json!(["scope"]), "cannot depend"),
+        ("/solo_first/adapter", json!("claude-cli"), "adapter"),
+        ("/solo_first/limits/max_tokens", json!(9_999_999), "exceed"),
+        ("/tasks/3/depends_on", json!(["solo"]), "unknown dependency"),
+        ("/tasks/1/sources", json!([]), "sources must be"),
+        ("/tasks/1/sources", json!(["https://x"]), "sources must be"),
+    ] {
+        let mut m = original.clone();
+        *m.pointer_mut(pointer).expect(pointer) = value;
+        let error = Manifest::from_json(&m.to_string()).unwrap_err().to_string();
+        assert!(error.contains(message), "{pointer}: {error}");
+    }
+    let changed = |pointer: &str, value: Value| {
+        let mut m = original.clone();
+        *m.pointer_mut(pointer).unwrap() = value;
+        let m = Manifest::from_json(&m.to_string()).unwrap();
+        m.scope_hash().unwrap()
+    };
+    // Approval covers the solo task too.
+    assert_ne!(
+        changed("/solo_first/output", json!("other")),
+        changed("/goal", original["goal"].clone())
+    );
+}

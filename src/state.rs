@@ -85,6 +85,8 @@ pub struct RunState {
     pub approved: bool,
     pub tasks: BTreeMap<String, Task>,
     pub cancel_reason: Option<String>,
+    /// Why the solo task handed over to the team, if it did.
+    pub handed_over: Option<String>,
     pub committed: Usage,
     pub holds: Vec<Hold>,
     pub last_fence: u64,
@@ -123,11 +125,11 @@ impl RunState {
             scope_hash: scope_hash.clone(),
             approved: false,
             tasks: manifest
-                .tasks
-                .iter()
+                .all_tasks()
                 .map(|t| (t.id.clone(), task.clone()))
                 .collect(),
             cancel_reason: None,
+            handed_over: None,
             committed: Usage::default(),
             holds: Vec::new(),
             last_fence: 0,
@@ -155,7 +157,19 @@ impl RunState {
                 } else {
                     TaskState::Cancelled
                 };
+                if to == TaskState::Ready && !self.in_play(task) {
+                    return Err(illegal(task, "its phase of the run is not active"));
+                }
                 self.move_to(task, to)?;
+            }
+            Event::HandedToTeam { reason } => {
+                let solo = self.solo().map(|t| t.state);
+                if self.handed_over.is_some()
+                    || !(self.handover_due() || solo == Some(TaskState::Planned))
+                {
+                    return Err(Error::Refused("nothing to hand over to a team".into()));
+                }
+                self.handed_over = Some(reason.clone());
             }
             Event::TaskClaimed(claim) => {
                 if claim.fence != self.last_fence + 1 {
@@ -276,8 +290,9 @@ impl RunState {
 
     pub fn status(&self) -> RunStatus {
         use TaskState::*;
-        let any = |s| self.count(s) > 0;
-        if self.count(Accepted) == self.tasks.len() {
+        let in_play = || self.tasks.iter().filter(|(id, _)| self.in_play(id));
+        let any = |s| in_play().any(|(_, t)| t.state == s);
+        if in_play().all(|(_, t)| t.state == Accepted) {
             RunStatus::Completed
         } else if self.cancel_reason.is_some() {
             if self
@@ -289,7 +304,12 @@ impl RunState {
             } else {
                 RunStatus::Cancelling
             }
-        } else if any(Ready) || any(Running) || any(Review) || self.promotable().next().is_some() {
+        } else if any(Ready)
+            || any(Running)
+            || any(Review)
+            || self.promotable().next().is_some()
+            || self.handover_due()
+        {
             RunStatus::Active
         } else if any(Blocked) {
             RunStatus::Blocked
@@ -302,13 +322,38 @@ impl RunState {
         self.tasks.values().filter(|t| t.state == state).count()
     }
 
-    /// Planned tasks whose dependencies are all accepted.
+    fn solo(&self) -> Option<&Task> {
+        self.manifest
+            .solo_first
+            .as_ref()
+            .map(|spec| &self.tasks[&spec.id])
+    }
+
+    /// Whether a task belongs to the phase that decides the run: the solo task
+    /// until it hands over, then the team. Without a solo task, every task.
+    pub fn in_play(&self, id: &str) -> bool {
+        match &self.manifest.solo_first {
+            Some(solo) => (solo.id == id) == self.handed_over.is_none(),
+            None => true,
+        }
+    }
+
+    /// The solo answer failed the evidence gate for good. Other failures do not
+    /// count: a team would meet the same outage, unknown outcome or empty budget.
+    pub fn handover_due(&self) -> bool {
+        self.handed_over.is_none()
+            && self
+                .solo()
+                .is_some_and(|t| matches!(t.block, Some((BlockKind::MissingEvidence, _))))
+    }
+
+    /// Planned tasks in play whose dependencies are all accepted.
     pub fn promotable(&self) -> impl Iterator<Item = &str> {
         self.manifest
-            .tasks
-            .iter()
+            .all_tasks()
             .filter(|spec| {
-                self.tasks[&spec.id].state == TaskState::Planned
+                self.in_play(&spec.id)
+                    && self.tasks[&spec.id].state == TaskState::Planned
                     && spec
                         .depends_on
                         .iter()
