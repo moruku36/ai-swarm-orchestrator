@@ -4,7 +4,7 @@
 
 [Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
 
-> Design v0.3 with a local simulator (M1) and one read-only Claude adapter (M2, first live run stopped at a cost limit) in Rust. No benchmark claims yet.
+> Design v0.3 with a local simulator (M1) and one read-only Claude adapter (M2, one live run completed) in Rust. No benchmark claims yet.
 
 A **provider-neutral control plane for multi-agent research and engineering**. Give one research question to a coordinator, which decomposes it, routes independent work to existing agents, collects evidence, checks results, and returns a single decision-ready report.
 
@@ -100,7 +100,7 @@ Not implemented yet: dynamic team proposals, shadow routing, evidence search and
 |---|---|
 | M0 | Design, contracts, synthetic workload and evaluation plan (this repository) |
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
-| M2 | One model endpoint, read-only pilot (Claude adapter works; no live run has completed yet); one existing authorized mailbox transport |
+| M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport |
 | M3 | Two or three specialized workers, verifier, bounded comparison |
 | M4 | Private dashboard and approval queue; add providers individually |
 
