@@ -694,3 +694,26 @@ fn network_adapters_need_an_approved_live_run() {
     let claim = lab.ledger.claim_next("live", "w", &network, LEASE);
     assert!(claim.unwrap().is_some());
 }
+
+/// Three live runs were lost because the feedback did not say what was wrong
+/// with a quote of a short table row.
+#[test]
+fn quote_feedback_says_what_to_fix() {
+    use swarm_orchestrator::{manifest::Manifest, verifier::check};
+    let manifest = Manifest::from_json(include_str!("../examples/research-run.json")).unwrap();
+    let source = manifest.sources[0].clone();
+    let text = "Clinic | Staff | Load\nFir | 17.5 | 760\nGorse | 15.0 | 718\n";
+    let snapshots = [(source.clone(), text.to_string())].into();
+    let result = |quote: Option<&str>| {
+        let claim = serde_json::json!({"text": "t", "sources": [source], "quote": quote});
+        let output = serde_json::json!({"claims": [claim]}).to_string();
+        check(&manifest, &snapshots, &Default::default(), &output).map(|_| ())
+    };
+    assert!(result(None).unwrap_err().contains("has no quote"));
+    let short = result(Some("Fir | 17.5 | 760")).unwrap_err();
+    assert!(short.contains("has 16 characters") && short.contains("extend it"));
+    let absent = result(Some("Fir | 17.5 | 670 and more")).unwrap_err();
+    assert!(absent.contains("does not appear"));
+    // Following the advice works.
+    result(Some("Fir | 17.5 | 760\nGorse | 15.0 | 718")).unwrap();
+}

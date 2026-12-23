@@ -1,0 +1,109 @@
+Heron Clinic Network: annual activity report
+
+This is a fictional report. All clinics, people and figures are invented.
+
+1. Summary
+
+The Heron network runs 24 walk-in clinics in four regions, with six clinics in each. This report covers visits, staffing and spending for one calendar year. The network recorded 295,092 visits, up 6.3% from 281,850 in the year before. Fifteen of the 24 clinics recorded more than 12,000 visits. Measured as visits per full-time equivalent (FTE), the highest workload was at Birch, and the lowest was Larch. The network spent 24,585 thousand dollars against a budget of 24,490 thousand dollars.
+
+2. How the figures were made
+
+Every visit is logged when a patient registers. Visits by patients who left before being seen are included. Telephone advice is not counted. Quarters follow the calendar year. Staff numbers are the average FTE over the year and include nurses, doctors and reception staff, but not cleaning staff, who are employed by the building owners. Visits per FTE are the year's visits divided by the average FTE and rounded to the nearest whole number.
+
+3. Visits
+
+Table 1 lists the visits for every clinic. Regional rows add up the six clinics of the region.
+
+Table 1. Visits by clinic and quarter
+
+Clinic | Q1 | Q2 | Q3 | Q4 | Year
+Alder | 2,369 | 3,508 | 3,922 | 4,014 | 13,813
+Birch | 2,025 | 3,181 | 4,021 | 2,595 | 11,822
+Cedar | 1,900 | 2,740 | 2,238 | 2,845 | 9,723
+Damson | 3,143 | 3,960 | 2,734 | 2,851 | 12,688
+Elder | 3,691 | 3,216 | 2,414 | 2,432 | 11,753
+Fir | 4,033 | 2,049 | 2,453 | 3,198 | 11,733
+North, all clinics | 17,161 | 18,654 | 17,782 | 17,935 | 71,532
+Gorse | 2,082 | 2,910 | 2,565 | 3,215 | 10,772
+Hazel | 2,219 | 2,374 | 2,710 | 2,737 | 10,040
+Ivy | 3,642 | 2,040 | 2,650 | 4,058 | 12,390
+Juniper | 3,255 | 3,866 | 3,640 | 2,230 | 13,091
+Kelp | 2,990 | 2,824 | 3,911 | 2,784 | 12,509
+Larch | 3,391 | 2,521 | 1,903 | 3,627 | 11,442
+East, all clinics | 17,579 | 16,535 | 17,379 | 18,651 | 70,144
+Maple | 4,055 | 2,982 | 2,164 | 3,237 | 12,438
+Nettle | 3,918 | 3,286 | 3,181 | 2,981 | 13,366
+Oak | 3,198 | 2,474 | 1,965 | 3,087 | 10,724
+Pine | 2,195 | 2,677 | 2,727 | 3,381 | 10,980
+Quince | 3,189 | 2,370 | 2,188 | 2,664 | 10,411
+Rowan | 3,867 | 4,084 | 1,932 | 2,669 | 12,552
+South, all clinics | 20,422 | 17,873 | 13,857 | 18,019 | 70,471
+Sorrel | 3,873 | 2,987 | 2,184 | 3,518 | 12,562
+Thyme | 2,052 | 3,323 | 3,276 | 3,924 | 12,575
+Umber | 4,025 | 3,658 | 2,932 | 3,559 | 14,174
+Violet | 3,446 | 2,785 | 2,373 | 3,804 | 12,408
+Willow | 3,855 | 4,062 | 3,963 | 3,973 | 15,853
+Yarrow | 3,666 | 3,792 | 4,065 | 3,850 | 15,373
+West, all clinics | 20,917 | 20,607 | 18,793 | 22,628 | 82,945
+Network | 76,079 | 73,669 | 68,111 | 77,233 | 295,092
+
+3.1 North. The region recorded 71,532 visits, 24.2% of the network total. Alder was the busiest clinic in the region and Cedar the quietest. The waiting room at Birch was rebuilt during the summer, and the clinic used a temporary entrance for eleven weeks. Staff there asked patients to register by telephone, but these patients are counted only if they came in person.
+
+3.2 East. The region recorded 70,144 visits, 23.8% of the network total. Kelp was the busiest clinic in the region, helped by a new bus line that stops at its door. Hazel had the fewest visits. At Hazel, visits rose in every quarter of the year. The regional manager links this to the closure of a nearby practice in February.
+
+3.3 South. The region recorded 70,471 visits, 23.9% of the network total. Nettle was the busiest clinic in the region and Quince the quietest. At Pine, visits rose in every quarter of the year. Two clinics in the region began to open on Saturday mornings in the second half of the year, and early feedback from patients has been good.
+
+3.4 West. The West region accounted for 30.0% of all visits. Willow was the busiest clinic in the region, with 15,853 visits, and Violet the quietest, with 12,408. At Thyme, visits rose in every quarter of the year, which the team there puts down to a new school nearby. The region also hosted the network's training days, which closed each of its clinics for one afternoon.
+
+4. Staffing
+
+Table 2 shows average staff numbers and visits per FTE.
+
+Table 2. Staff and workload
+
+Clinic | Staff (FTE) | Visits per FTE
+Alder | 13.0 | 1,063
+Birch | 9.0 | 1,314
+Cedar | 13.5 | 720
+Damson | 11.0 | 1,153
+Elder | 16.0 | 735
+Fir | 17.5 | 760
+Gorse | 15.0 | 718
+Hazel | 10.0 | 1,004
+Ivy | 19.0 | 652
+Juniper | 11.5 | 1,130
+Kelp | 15.5 | 807
+Larch | 18.5 | 618
+Maple | 16.5 | 754
+Nettle | 13.0 | 1,028
+Oak | 17.0 | 631
+Pine | 13.5 | 813
+Quince | 17.5 | 595
+Rowan | 10.0 | 1,255
+Sorrel | 11.0 | 1,142
+Thyme | 14.5 | 867
+Umber | 14.0 | 1,012
+Violet | 13.5 | 919
+Willow | 17.5 | 906
+Yarrow | 14.0 | 1,098
+
+Workload differs widely between clinics. Birch and Rowan had the highest numbers of visits per FTE. A high number can mean that a clinic is short of staff, but it can also reflect simpler cases. The network does not yet record how complex each visit is, so the figures should not be used to rank the quality of care. Vacancies were filled in nine weeks on average.
+
+5. Spending
+
+Table 3 compares spending with the budget. A positive difference means that a region spent more than planned.
+
+Table 3. Budget and spending, thousand dollars
+
+Region | Budget | Spent | Difference | Difference, %
+North | 6,240 | 6,115 | -125 | -2.0%
+East | 5,880 | 6,027 | +147 | +2.5%
+South | 6,410 | 6,602 | +192 | +4.0%
+West | 5,960 | 5,841 | -119 | -2.0%
+Network | 24,490 | 24,585 | +95 | +0.4%
+
+North and West stayed within their budgets, while East and South overspent. In the East, the main reason was agency staff. In the South, it was the Saturday openings, which were not in the original plan. Across the network, spending was 95 thousand dollars above the budget.
+
+6. Outlook
+
+Next year the network plans to open one more clinic in the North and to extend Saturday openings to the East. A new registration system will separate telephone advice from visits and record how long patients wait. The first results are expected in the autumn.

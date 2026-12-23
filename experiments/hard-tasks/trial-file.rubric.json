@@ -1,0 +1,198 @@
+{
+  "title": "Planted errors in trial-file.txt",
+  "score_limitations": true,
+  "items": [
+    {
+      "id": "age",
+      "topic": "version",
+      "description": "P103は37歳。登録は修正1の発効前なので、下限は40歳",
+      "evidence": "P103 | 24 April 2023 | 37",
+      "terms": [
+        [
+          "p103"
+        ],
+        [
+          "age",
+          "37"
+        ]
+      ]
+    },
+    {
+      "id": "entry-hba1c",
+      "topic": "version",
+      "description": "P229のHbA1cは7.2%。登録は修正2の発効前なので、下限は7.5%",
+      "evidence": "P229 | 28 August 2023 | 55 | 7.2%",
+      "terms": [
+        [
+          "p229"
+        ],
+        [
+          "7.2",
+          "7.5"
+        ]
+      ]
+    },
+    {
+      "id": "dose",
+      "topic": "version",
+      "description": "P158はeGFR 41で修正1の発効後に登録したので、5mgのはずが10mg",
+      "evidence": "P158 | 12 June 2023 | 62 | 8.6% | 41 | 10 mg",
+      "terms": [
+        [
+          "p158"
+        ],
+        [
+          "5 mg",
+          "5mg"
+        ],
+        [
+          "10 mg",
+          "10mg"
+        ]
+      ]
+    },
+    {
+      "id": "visit-window",
+      "topic": "date",
+      "description": "P037の26週目の訪問は予定より10日遅い。修正2の発効前なので上限は7日",
+      "evidence": "P037 | 20 February 2023 | 66 | 7.9% | 88 | 10 mg | 31 August 2023",
+      "terms": [
+        [
+          "p037"
+        ],
+        [
+          "7 day",
+          "7-day",
+          "seven day",
+          "±7",
+          "10 days",
+          "ten days"
+        ]
+      ]
+    },
+    {
+      "id": "rescue",
+      "topic": "version",
+      "description": "P004の追加治療は8.7%で開始。修正1の発効前なので9.0%を超える必要がある",
+      "evidence": "P004 | 16 January 2023 | 17 April 2023 | 8.7%",
+      "terms": [
+        [
+          "p004"
+        ],
+        [
+          "8.7"
+        ],
+        [
+          "9.0",
+          "9%"
+        ]
+      ]
+    },
+    {
+      "id": "interim",
+      "topic": "date",
+      "description": "中間解析の9月18日に150人が26週目へ達することはない（150人目の登録は5月）",
+      "evidence": "The interim analysis took place on 18 September 2023, after 150 participants had reached",
+      "terms": [
+        [
+          "interim"
+        ],
+        [
+          "150"
+        ],
+        [
+          "enrol"
+        ],
+        [
+          "october",
+          "november",
+          "march",
+          "may",
+          "75",
+          "111",
+          "cannot",
+          "could not",
+          "only"
+        ]
+      ]
+    },
+    {
+      "id": "late-report",
+      "topic": "date",
+      "description": "P139の報告は28時間40分後で、上限の24時間を超える",
+      "evidence": "P139 | Kidney infection | 2 November, 13:00 | 3 November, 17:40",
+      "terms": [
+        [
+          "p139"
+        ],
+        [
+          "24 h",
+          "24-h",
+          "28 h",
+          "28.7",
+          "28h"
+        ]
+      ]
+    },
+    {
+      "id": "primary-p",
+      "topic": "statistics",
+      "description": "p=0.0494は基準の0.049を下回らないので「有意」ではない",
+      "evidence": "(p = 0.0494). The primary outcome was therefore significant.",
+      "terms": [
+        [
+          "0.0494"
+        ],
+        [
+          "0.049 ",
+          "0.049.",
+          "0.049,",
+          "0.049)",
+          "0.049;",
+          "0.049:"
+        ]
+      ]
+    },
+    {
+      "id": "analysis-set",
+      "topic": "method",
+      "description": "計画では登録者全員（360人）を補完して解析するが、331人だけを解析している",
+      "evidence": "The main analysis included the 331 participants with a value at week 26",
+      "terms": [
+        [
+          "331"
+        ],
+        [
+          "imput",
+          "all enrolled",
+          "all 360",
+          "every enrolled",
+          "360"
+        ]
+      ]
+    },
+    {
+      "id": "test-order",
+      "topic": "method",
+      "description": "血圧が有意でないため検定は止まるはずなのに、低血糖を「有意」としている",
+      "evidence": "(p = 0.02), a significant reduction under the analysis plan",
+      "terms": [
+        [
+          "blood sugar",
+          "hypogly"
+        ],
+        [
+          "blood pressure",
+          "systolic"
+        ],
+        [
+          "stop",
+          "order",
+          "hierarch",
+          "sequen",
+          "descri"
+        ]
+      ]
+    }
+  ]
+}

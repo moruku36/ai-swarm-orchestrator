@@ -315,18 +315,16 @@ fn limitations_count_only_if_the_rubric_says_so() {
     assert_eq!(score_of(&value), 1);
 }
 
-/// The planted errors, each worded as a worker might. Every wording must meet
-/// its own item and no other.
-#[test]
-fn error_finding_rubrics_tell_the_planted_errors_apart() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("experiments/error-finding");
-    let runs = Experiment::load(&dir.join("experiment.json"))
-        .unwrap()
-        .runs()
-        .len();
-    assert_eq!(runs, 18);
+/// Planted errors, each worded as a worker might. Every wording must meet its
+/// own item and no other.
+fn check_wordings(folder: &str, runs: usize, wordings: &str) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("experiments")
+        .join(folder);
+    let experiment = Experiment::load(&dir.join("experiment.json")).unwrap();
+    assert_eq!(experiment.runs().len(), runs);
     let mut seen = std::collections::BTreeSet::new();
-    for line in include_str!("data/error-finding-wordings.txt").lines() {
+    for line in wordings.lines() {
         let [case, id, text] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else {
             panic!("{line}");
         };
@@ -342,4 +340,32 @@ fn error_finding_rubrics_tell_the_planted_errors_apart() {
         }
     }
     assert_eq!(seen.len(), 30);
+}
+
+#[test]
+fn error_finding_rubrics_tell_the_planted_errors_apart() {
+    let wordings = include_str!("data/error-finding-wordings.txt");
+    check_wordings("error-finding", 18, wordings);
+}
+
+#[test]
+fn hard_task_rubrics_tell_the_planted_errors_apart() {
+    check_wordings(
+        "hard-tasks",
+        9,
+        include_str!("data/hard-tasks-wordings.txt"),
+    );
+}
+
+#[test]
+fn one_arm_is_enough_to_measure_difficulty() {
+    let dir = setup(|spec, _, _| {
+        spec["arms"].as_array_mut().unwrap().pop();
+    });
+    let out = swarm(dir.path(), &["run", "e.json", "--dry-run"]);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.code(), Some(0), "{text}");
+    assert!(text.contains("| solo | 2/2 |") && !text.contains("Paired"));
+    let error = load_error(|spec, _, _| spec["arms"] = json!([]));
+    assert!(error.contains("no arms"), "{error}");
 }

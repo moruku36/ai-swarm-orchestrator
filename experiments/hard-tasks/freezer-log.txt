@@ -1,0 +1,205 @@
+Freezer log of the Marlow sample store, spring 2026
+
+This is a fictional record. All people, boxes and data are invented.
+
+1. Rules
+
+The store has five freezers, A, B, C, D and E. Every action on a box is written in the log on the day it happens, in the order in which it happens. The following rules apply.
+
+Rule 1. Boxes with blood samples may only be kept in freezers A and B. Boxes with tissue or plasma may be kept in any freezer.
+Rule 2. A freezer holds at most nine boxes. A box that has been taken out keeps its place, so it still counts towards the nine until it is returned or moved.
+Rule 3. A box that has been taken out must be returned before it can be moved or taken out again.
+Rule 4. A box is returned by the person who took it out, and to the freezer it was taken from.
+Rule 5. A box must be returned within three calendar days. A box taken out on 10 March must be back by 13 March.
+Rule 6. A box may be taken out at most three times during the season, because each time warms the samples.
+
+If an entry breaks a rule, it is still recorded as it happened, and the log continues from the recorded result.
+
+2. Boxes
+
+Table 1 lists the 36 boxes and what they contain. All freezers were empty before the first entry.
+
+Table 1. Register of boxes
+
+Box | Content
+K119 | plasma
+K125 | blood
+K194 | tissue
+K225 | blood
+K249 | tissue
+K256 | blood
+K278 | tissue
+K326 | plasma
+K332 | plasma
+K348 | blood
+K381 | blood
+K389 | plasma
+K422 | blood
+K431 | blood
+K450 | tissue
+K472 | blood
+K479 | blood
+K489 | tissue
+K576 | plasma
+K600 | tissue
+K614 | tissue
+K633 | tissue
+K676 | blood
+K694 | tissue
+K717 | tissue
+K733 | plasma
+K759 | plasma
+K781 | plasma
+K786 | plasma
+K851 | plasma
+K901 | plasma
+K939 | plasma
+K945 | tissue
+K949 | blood
+K969 | blood
+K974 | tissue
+
+3. Log
+
+Each entry gives its number, the date, the person, the box and the action.
+
+#001 | 2026-03-03 | Farid | K256 | store in B
+#002 | 2026-03-03 | Tomas | K576 | store in B
+#003 | 2026-03-04 | Farid | K576 | take out of B
+#004 | 2026-03-05 | Farid | K249 | store in E
+#005 | 2026-03-05 | Tomas | K249 | move from E to A
+#006 | 2026-03-06 | Farid | K576 | return to B
+#007 | 2026-03-06 | Wen | K119 | store in A
+#008 | 2026-03-06 | Ines | K945 | store in B
+#009 | 2026-03-06 | Farid | K945 | move from B to E
+#010 | 2026-03-06 | Ines | K600 | store in C
+#011 | 2026-03-06 | Wen | K278 | store in C
+#012 | 2026-03-06 | Tomas | K332 | store in B
+#013 | 2026-03-06 | Farid | K119 | take out of A
+#014 | 2026-03-06 | Ines | K974 | store in A
+#015 | 2026-03-09 | Farid | K119 | return to A
+#016 | 2026-03-09 | Ines | K781 | store in D
+#017 | 2026-03-09 | Wen | K256 | take out of B
+#018 | 2026-03-10 | Wen | K125 | store in A
+#019 | 2026-03-11 | Wen | K256 | return to B
+#020 | 2026-03-11 | Tomas | K945 | take out of E
+#021 | 2026-03-11 | Farid | K614 | store in A
+#022 | 2026-03-11 | Ines | K759 | store in B
+#023 | 2026-03-11 | Farid | K600 | move from C to A
+#024 | 2026-03-12 | Ines | K348 | store in B
+#025 | 2026-03-16 | Ines | K381 | store in B
+#026 | 2026-03-17 | Ines | K472 | store in A
+#027 | 2026-03-17 | Ines | K901 | store in A
+#028 | 2026-03-17 | Farid | K389 | store in D
+#029 | 2026-03-18 | Wen | K225 | store in A
+#030 | 2026-03-18 | Ines | K901 | move from B to E
+#031 | 2026-03-19 | Ines | K733 | store in D
+#032 | 2026-03-19 | Ines | K125 | move from A to B
+#033 | 2026-03-19 | Wen | K676 | store in A
+#034 | 2026-03-20 | Ines | K939 | store in D
+#035 | 2026-03-20 | Ines | K194 | store in D
+#036 | 2026-03-23 | Farid | K256 | take out of B
+#037 | 2026-03-23 | Wen | K576 | move from B to E
+#038 | 2026-03-23 | Ines | K326 | store in D
+#039 | 2026-03-23 | Farid | K489 | store in D
+#040 | 2026-03-23 | Tomas | K969 | store in A
+#041 | 2026-03-23 | Farid | K249 | move from A to E
+#042 | 2026-03-24 | Farid | K256 | return to B
+#043 | 2026-03-24 | Farid | K119 | move from A to B
+#044 | 2026-03-24 | Farid | K851 | store in E
+#045 | 2026-03-24 | Tomas | K431 | store in B
+#046 | 2026-03-24 | Wen | K489 | take out of D
+#047 | 2026-03-24 | Farid | K479 | store in A
+#048 | 2026-03-25 | Tomas | K759 | move from B to E
+#049 | 2026-03-25 | Wen | K974 | move from A to D
+#050 | 2026-03-26 | Wen | K489 | return to D
+#051 | 2026-03-26 | Wen | K786 | store in D
+#052 | 2026-03-27 | Ines | K759 | take out of E
+#053 | 2026-03-31 | Wen | K431 | take out of B
+#054 | 2026-04-01 | Ines | K759 | return to E
+#055 | 2026-04-01 | Tomas | K717 | store in A
+#056 | 2026-04-02 | Wen | K431 | return to B
+#057 | 2026-04-02 | Farid | K633 | store in C
+#058 | 2026-04-02 | Ines | K694 | store in C
+#059 | 2026-04-02 | Tomas | K949 | store in A
+#060 | 2026-04-03 | Ines | K450 | store in E
+#061 | 2026-04-03 | Wen | K194 | move from D to B
+#062 | 2026-04-03 | Wen | K422 | store in B
+#063 | 2026-04-03 | Wen | K733 | move from D to E
+#064 | 2026-04-06 | Wen | K939 | move from D to E
+#065 | 2026-04-06 | Ines | K249 | take out of E
+#066 | 2026-04-07 | Ines | K489 | take out of D
+#067 | 2026-04-08 | Ines | K249 | return to E
+#068 | 2026-04-08 | Wen | K256 | take out of B
+#069 | 2026-04-09 | Ines | K489 | return to D
+#070 | 2026-04-10 | Wen | K256 | return to B
+#071 | 2026-04-10 | Ines | K225 | take out of A
+#072 | 2026-04-10 | Tomas | K326 | move from D to C
+#073 | 2026-04-13 | Ines | K225 | return to A
+#074 | 2026-04-14 | Wen | K633 | take out of C
+#075 | 2026-04-14 | Ines | K249 | move from E to D
+#076 | 2026-04-16 | Wen | K633 | return to C
+#077 | 2026-04-20 | Wen | K389 | take out of D
+#078 | 2026-04-21 | Wen | K633 | take out of C
+#079 | 2026-04-21 | Farid | K278 | take out of C
+#080 | 2026-04-21 | Farid | K125 | take out of B
+#081 | 2026-04-21 | Wen | K781 | take out of D
+#082 | 2026-04-21 | Wen | K945 | move from E to C
+#083 | 2026-04-21 | Farid | K125 | return to B
+#084 | 2026-04-21 | Farid | K278 | return to C
+#085 | 2026-04-21 | Tomas | K332 | take out of B
+#086 | 2026-04-21 | Ines | K939 | take out of E
+#087 | 2026-04-22 | Wen | K389 | return to D
+#088 | 2026-04-22 | Wen | K381 | take out of B
+#089 | 2026-04-23 | Wen | K633 | return to C
+#090 | 2026-04-23 | Wen | K781 | return to D
+#091 | 2026-04-24 | Tomas | K332 | return to B
+#092 | 2026-04-24 | Ines | K939 | return to E
+#093 | 2026-04-24 | Wen | K381 | return to B
+#094 | 2026-04-24 | Wen | K256 | take out of B
+#095 | 2026-04-27 | Wen | K256 | return to B
+#096 | 2026-04-27 | Wen | K614 | take out of A
+#097 | 2026-04-27 | Ines | K119 | move from B to E
+#098 | 2026-04-28 | Wen | K614 | return to A
+#099 | 2026-04-28 | Wen | K949 | take out of A
+#100 | 2026-04-29 | Tomas | K694 | move from C to D
+#101 | 2026-04-30 | Wen | K949 | return to A
+#102 | 2026-04-30 | Tomas | K851 | move from E to A
+#103 | 2026-04-30 | Ines | K450 | take out of E
+#104 | 2026-04-30 | Ines | K450 | return to E
+#105 | 2026-05-04 | Wen | K489 | take out of D
+#106 | 2026-05-04 | Wen | K225 | take out of A
+#107 | 2026-05-04 | Tomas | K381 | move from B to E
+#108 | 2026-05-05 | Wen | K901 | take out of E
+#109 | 2026-05-05 | Tomas | K633 | take out of C
+#110 | 2026-05-06 | Wen | K489 | return to D
+#111 | 2026-05-07 | Wen | K225 | return to B
+#112 | 2026-05-07 | Wen | K901 | return to E
+#113 | 2026-05-08 | Tomas | K633 | return to C
+#114 | 2026-05-12 | Tomas | K326 | move from C to E
+#115 | 2026-05-12 | Ines | K249 | take out of D
+#116 | 2026-05-13 | Farid | K969 | move from A to B
+#117 | 2026-05-13 | Tomas | K781 | take out of D
+#118 | 2026-05-13 | Tomas | K939 | move from E to A
+#119 | 2026-05-13 | Ines | K733 | move from E to C
+#120 | 2026-05-14 | Wen | K249 | return to D
+#121 | 2026-05-14 | Tomas | K576 | take out of E
+#122 | 2026-05-14 | Tomas | K576 | return to E
+#123 | 2026-05-14 | Farid | K125 | take out of B
+#124 | 2026-05-14 | Farid | K125 | return to B
+#125 | 2026-05-14 | Tomas | K781 | return to D
+#126 | 2026-05-18 | Wen | K969 | take out of B
+#127 | 2026-05-19 | Wen | K969 | return to B
+
+4. Closing inventory
+
+The log closes with entry #127. During the season, boxes were taken out 37 times in total. No box was out when the log closed. Table 2 shows where each box was at that point.
+
+Table 2. Boxes in each freezer at the end of the log
+
+Freezer | Boxes | Box numbers
+A | 9 | K472, K479, K600, K614, K676, K717, K851, K939, K949
+B | 9 | K125, K194, K225, K256, K332, K348, K422, K431, K969
+C | 4 | K278, K633, K733, K945
+D | 8 | K249, K389, K489, K576, K694, K781, K786, K974
+E | 6 | K119, K326, K381, K450, K759, K901

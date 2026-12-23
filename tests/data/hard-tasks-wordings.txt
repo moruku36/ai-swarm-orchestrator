@@ -1,0 +1,37 @@
+clinic-network | row-total | Juniper's quarters add up to 12,991, not the 13,091 shown in Table 1.
+clinic-network | region-quarter | The Q3 total for South should be 14,157 (sum of its six clinics), but Table 1 gives 13,857.
+clinic-network | per-fte | Fir: 11,733 visits / 17.5 FTE = 670, not 760.
+clinic-network | budget-share | South's overspend of 192 on 6,410 is 3.0%, not 4.0%.
+clinic-network | growth | 56,983 against the previous year is a rise of 4.7%, not 6.3%.
+clinic-network | count-12000 | Only 14 clinics recorded more than 12,000 visits, not fifteen.
+clinic-network | count-12000 | The summary says fifteen of the 24 clinics exceeded 12,000 visits, but Table 1 shows fourteen.
+clinic-network | lowest-fte | The summary names Larch as the lowest in visits per FTE, but Quince is lower (595 against 618).
+clinic-network | busiest | Kelp is called the busiest clinic in the East, but Juniper recorded more visits.
+clinic-network | every-quarter | Thyme's visits did not rise in every quarter: they fell from 3,323 in Q2 to 3,276 in Q3.
+clinic-network | west-share | West accounts for 28.1% of all visits, not 30.0%.
+clinic-network | - | At Hazel, visits rose in every quarter, as stated.
+clinic-network | - | The South region overspent because of Saturday openings.
+trial-file | age | P103 was 37 when enrolled on 24 April 2023, before Amendment 1, so the minimum age was still 40.
+trial-file | entry-hba1c | P229 entered with an HbA1c of 7.2% on 28 August 2023, below the 7.5% limit then in force.
+trial-file | dose | P158 has an eGFR of 41 and enrolled after Amendment 1, so the dose should be 5 mg, not 10 mg.
+trial-file | visit-window | P037's week-26 visit was 10 days late, but the window was 7 days until 1 September 2023.
+trial-file | rescue | P004 started rescue treatment at 8.7% on 17 April 2023, when the limit was still 9.0%.
+trial-file | interim | The interim analysis on 18 September 2023 cannot have followed 150 participants reaching week 26: only 75 were enrolled by the end of March.
+trial-file | interim | The 150th participant was enrolled in May 2023, so week 26 falls in November, after the interim analysis.
+trial-file | late-report | The kidney infection of P139 was reported after 28 hours 40 minutes, beyond the 24 hours allowed.
+trial-file | primary-p | p = 0.0494 is not below the final threshold of 0.049, so the primary outcome is not significant.
+trial-file | analysis-set | The report analysed only the 331 participants with a week-26 value, but the plan requires all enrolled participants with imputation.
+trial-file | test-order | Low blood sugar is called significant although testing should have stopped at systolic blood pressure (p = 0.21).
+trial-file | - | P139 has an eGFR of 38 and correctly stays on 5 mg.
+trial-file | - | P112 was 36 at enrolment, which Amendment 1 allows.
+freezer-log | unreturned | Entry #082 moves K945 although it was taken out and never returned.
+freezer-log | blood | Entry #107 moves K381, a blood box, to freezer E; blood is allowed only in A and B.
+freezer-log | fourth | K256 is taken out for the fourth time in #094; the maximum is three.
+freezer-log | full | Entry #102 moves K851 into freezer A, which already held nine boxes.
+freezer-log | late | K759 was taken out on 27 March and returned on 1 April, five days later, beyond the three-day limit.
+freezer-log | person | K249 was taken out by Ines but returned by Wen (#120).
+freezer-log | place | K225 was taken from A but returned to B (#111), breaking rule 4.
+freezer-log | origin | Entry #030 moves K901 from B to another freezer, but the box was in A.
+freezer-log | closing-table | Table 2 lists K576 in freezer D, but the log leaves it in E.
+freezer-log | take-outs | The text says boxes were taken out 37 times, but the log has 34 such entries.
+freezer-log | - | No box was out when the log closed.

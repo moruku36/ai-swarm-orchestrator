@@ -1,0 +1,70 @@
+{
+  "schema_version": "0.3-proposal",
+  "run_id": "solo-template",
+  "mode": "live",
+  "goal": "Find the errors in a fictional file that can be shown from the file itself",
+  "data_classification": "synthetic",
+  "sources": [
+    "synthetic:clinic-network"
+  ],
+  "budget": {
+    "max_external_calls": 2,
+    "max_paid_usd": 0.7,
+    "max_concurrent_workers": 2,
+    "max_review_rounds": 1,
+    "max_runtime_seconds": 1200,
+    "reservation_policy": "atomic_reservation_and_reconciliation",
+    "unknown_usage": "hold_reservation",
+    "max_total_tokens": 240000
+  },
+  "routing": {
+    "allow_fallback": false,
+    "adapters": [
+      "claude-cli"
+    ],
+    "allow_external_side_effects": false,
+    "mode": "deterministic_baseline_shadow_scoring",
+    "replay_recorded_decisions": true,
+    "model": "claude-sonnet-5-6"
+  },
+  "tasks": [
+    {
+      "id": "report",
+      "role": "reviewer",
+      "depends_on": [],
+      "adapter": "claude-cli",
+      "output": "a list of every error in the file that can be shown from the file itself: two statements or numbers that cannot both be right, a stated number that does not follow from the numbers it is based on, or a recorded action or result that breaks a rule stated in the file. Give each error its own claim that names the entry, person, place or section concerned and the conflicting values or the rule. Do not report checks that passed, missing information or general criticism",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.35
+      }
+    }
+  ],
+  "approval": {
+    "live_run": false,
+    "publish": false,
+    "change_permissions": false,
+    "submit": false
+  },
+  "gates": {
+    "independent_rubric": true,
+    "immutable_source_versions": true,
+    "structured_state": true,
+    "evidence_required": true,
+    "hidden_acceptance_tests": "engineering_runs_only",
+    "require_exact_attempt_rubric_source_dependency_versions": true
+  },
+  "evidence_memory": {
+    "source_of_truth": "versioned_event_ledger",
+    "search": "scoped_redacted_read_model",
+    "approval_from_search": false
+  },
+  "source_snapshots": [
+    {
+      "source": "synthetic:clinic-network",
+      "path": "clinic-network.txt",
+      "sha256": "4fcd1390d4e7fbb730733adbba57144c7bfb93b0e3b6703bbbeeec81631fe2ff"
+    }
+  ]
+}

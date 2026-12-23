@@ -261,7 +261,8 @@ impl Experiment {
                 MAX_PAID.0 / 1_000_000
             ),
         );
-        require(self.arms.len() >= 2, "at least two arms are needed".into());
+        // One arm alone measures how hard a task is.
+        require(!self.arms.is_empty(), "no arms".into());
         let names: BTreeSet<_> = self.arms.iter().map(|a| &a.name).collect();
         require(names.len() == self.arms.len(), "duplicate arm name".into());
         for arm in &self.arms {
@@ -768,9 +769,11 @@ impl Comparison {
                 r.revisions
             );
         }
-        out.push_str(
-            "\n## Paired differences\n\nSame case and repetition.\n\n| Pair | Score | USD |\n|---|---|---|\n",
-        );
+        if names.len() > 1 {
+            out.push_str(
+                "\n## Paired differences\n\nSame case and repetition.\n\n| Pair | Score | USD |\n|---|---|---|\n",
+            );
+        }
         for (n, first) in names.iter().enumerate() {
             for other in &names[n + 1..] {
                 for b in self.runs.iter().filter(|r| r.arm == *other) {
