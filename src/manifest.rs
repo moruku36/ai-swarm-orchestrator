@@ -1,0 +1,471 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Error, Result, sha256_hex};
+
+pub const SCHEMA_VERSION: &str = "0.3-proposal";
+const MAX_TASKS: usize = 64;
+const M1_MAX_WORKERS: u32 = 2;
+const M1_MAX_REVIEW_ROUNDS: u32 = 1;
+
+// Every struct rejects unknown fields: a misspelled limit must fail loudly
+// instead of silently removing a safety cap.
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub schema_version: String,
+    pub run_id: String,
+    pub mode: Mode,
+    pub goal: String,
+    pub data_classification: DataClassification,
+    pub sources: Vec<String>,
+    pub budget: Budget,
+    pub routing: Routing,
+    pub tasks: Vec<TaskSpec>,
+    pub approval: Approval,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topology: Option<Topology>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gates: Option<Gates>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_memory: Option<EvidenceMemory>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mode {
+    DryRun,
+    Live,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DataClassification {
+    Public,
+    Synthetic,
+    Internal,
+    Private,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Budget {
+    pub max_external_calls: u64,
+    #[serde(rename = "max_paid_usd")]
+    pub max_paid: MicroUsd,
+    /// Absent means zero, so a task that asks for tokens is refused.
+    #[serde(default)]
+    pub max_total_tokens: u64,
+    pub max_concurrent_workers: u32,
+    pub max_review_rounds: u32,
+    pub max_runtime_seconds: u64,
+    pub reservation_policy: ReservationPolicy,
+    pub unknown_usage: UnknownUsage,
+}
+
+impl Budget {
+    pub fn limit(&self) -> Usage {
+        Usage {
+            tokens: self.max_total_tokens,
+            external_calls: self.max_external_calls,
+            paid: self.max_paid,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReservationPolicy {
+    AtomicReservationAndReconciliation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnknownUsage {
+    HoldReservation,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Routing {
+    pub allow_fallback: bool,
+    pub adapters: Vec<String>,
+    pub allow_external_side_effects: bool,
+    pub mode: RoutingMode,
+    pub replay_recorded_decisions: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoutingMode {
+    DeterministicBaselineShadowScoring,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskSpec {
+    pub id: String,
+    pub role: String,
+    pub depends_on: Vec<String>,
+    pub adapter: String,
+    pub output: String,
+    /// Upper bound reserved before each attempt is dispatched.
+    #[serde(default)]
+    pub limits: TaskLimits,
+    /// Host-wide exclusive resources, e.g. `gpu:strata`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exclusive_resources: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskLimits {
+    #[serde(default)]
+    pub max_tokens: u64,
+    #[serde(default)]
+    pub max_external_calls: u64,
+    #[serde(default, rename = "max_paid_usd")]
+    pub max_paid: MicroUsd,
+}
+
+impl TaskLimits {
+    pub fn as_usage(&self) -> Usage {
+        Usage {
+            tokens: self.max_tokens,
+            external_calls: self.max_external_calls,
+            paid: self.max_paid,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Approval {
+    pub live_run: bool,
+    pub publish: bool,
+    pub change_permissions: bool,
+    pub submit: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Topology {
+    pub requested: String,
+    pub task_type: String,
+    pub fallback: String,
+    pub max_specialist_slots: u32,
+    pub peer_board: String,
+    pub replan_scope: String,
+    pub dynamic_proposals: DynamicProposals,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DynamicProposals {
+    pub enabled_in_simulation: bool,
+    pub max_accepted_changes: u32,
+    pub authority: String,
+    pub replan_scope: String,
+    pub requires_expected_graph_and_knowledge_versions: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gates {
+    pub independent_rubric: bool,
+    pub immutable_source_versions: bool,
+    pub structured_state: bool,
+    pub evidence_required: bool,
+    pub hidden_acceptance_tests: String,
+    pub require_exact_attempt_rubric_source_dependency_versions: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvidenceMemory {
+    pub source_of_truth: String,
+    pub search: String,
+    pub approval_from_search: bool,
+}
+
+/// Money in millionths of a US dollar, so budget arithmetic is exact.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct MicroUsd(pub u64);
+
+impl Serialize for MicroUsd {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_f64(self.0 as f64 / 1e6)
+    }
+}
+
+impl<'de> Deserialize<'de> for MicroUsd {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        let usd = f64::deserialize(d)?;
+        // Above 1e9 USD an f64 can no longer represent every micro-dollar.
+        if !(0.0..=1e9).contains(&usd) {
+            return Err(serde::de::Error::custom(
+                "USD amount must be between 0 and 1e9",
+            ));
+        }
+        Ok(Self((usd * 1e6).round() as u64))
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Usage {
+    pub tokens: u64,
+    pub external_calls: u64,
+    #[serde(rename = "paid_usd")]
+    pub paid: MicroUsd,
+}
+
+impl Usage {
+    pub fn plus(self, o: Self) -> Self {
+        Self {
+            tokens: self.tokens.saturating_add(o.tokens),
+            external_calls: self.external_calls.saturating_add(o.external_calls),
+            paid: MicroUsd(self.paid.0.saturating_add(o.paid.0)),
+        }
+    }
+
+    pub fn fits_within(self, limit: Self) -> bool {
+        self.tokens <= limit.tokens
+            && self.external_calls <= limit.external_calls
+            && self.paid <= limit.paid
+    }
+}
+
+impl std::fmt::Display for Usage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} tokens, {} external calls, ${:.6}",
+            self.tokens,
+            self.external_calls,
+            self.paid.0 as f64 / 1e6
+        )
+    }
+}
+
+impl Manifest {
+    pub fn from_json(text: &str) -> Result<Self> {
+        let manifest: Self =
+            serde_json::from_str(text).map_err(|e| Error::InvalidManifest(vec![e.to_string()]))?;
+        manifest.validate()?;
+        Ok(manifest)
+    }
+
+    /// Hash of the typed content; formatting and key order do not matter.
+    pub fn scope_hash(&self) -> Result<String> {
+        Ok(sha256_hex(serde_json::to_string(self)?.as_bytes()))
+    }
+
+    pub fn task(&self, id: &str) -> Option<&TaskSpec> {
+        self.tasks.iter().find(|t| t.id == id)
+    }
+
+    pub fn slots(&self) -> usize {
+        let specialist = self
+            .topology
+            .as_ref()
+            .map_or(u32::MAX, |t| t.max_specialist_slots);
+        self.budget.max_concurrent_workers.min(specialist) as usize
+    }
+
+    /// Worst case for one attempt of every task.
+    pub fn planned_usage(&self) -> Usage {
+        self.tasks
+            .iter()
+            .fold(Usage::default(), |sum, t| sum.plus(t.limits.as_usage()))
+    }
+
+    /// Tasks grouped by dependency depth. Errors name the tasks on or behind a cycle.
+    pub fn stages(&self) -> std::result::Result<Vec<Vec<String>>, Vec<String>> {
+        let mut pending: BTreeMap<&str, &TaskSpec> =
+            self.tasks.iter().map(|t| (t.id.as_str(), t)).collect();
+        let mut done = BTreeSet::new();
+        let mut stages = Vec::new();
+        while !pending.is_empty() {
+            let stage: Vec<String> = self
+                .tasks
+                .iter()
+                .filter(|t| pending.contains_key(t.id.as_str()))
+                .filter(|t| t.depends_on.iter().all(|d| done.contains(d)))
+                .map(|t| t.id.clone())
+                .collect();
+            if stage.is_empty() {
+                return Err(pending.keys().map(|k| k.to_string()).collect());
+            }
+            for id in &stage {
+                pending.remove(id.as_str());
+                done.insert(id.clone());
+            }
+            stages.push(stage);
+        }
+        Ok(stages)
+    }
+
+    /// Reports every problem at once rather than stopping at the first.
+    pub fn validate(&self) -> Result<()> {
+        let mut problems = Vec::new();
+        let mut require = |ok: bool, message: String| {
+            if !ok {
+                problems.push(message);
+            }
+        };
+
+        require(
+            self.schema_version == SCHEMA_VERSION,
+            format!("schema_version must be '{SCHEMA_VERSION}'"),
+        );
+        require(
+            valid_id(&self.run_id),
+            "run_id must be 1-64 characters of [A-Za-z0-9._-]".into(),
+        );
+        require(!self.goal.trim().is_empty(), "goal is empty".into());
+        require(!self.sources.is_empty(), "sources is empty".into());
+
+        // M1 gates: everything that could reach outside this machine is closed.
+        require(self.mode == Mode::DryRun, "mode must be 'dry_run'".into());
+        require(
+            matches!(
+                self.data_classification,
+                DataClassification::Public | DataClassification::Synthetic
+            ),
+            "data_classification must be 'public' or 'synthetic'".into(),
+        );
+        let b = &self.budget;
+        require(
+            b.max_external_calls == 0,
+            "budget.max_external_calls must be 0".into(),
+        );
+        require(b.max_paid.0 == 0, "budget.max_paid_usd must be 0".into());
+        require(
+            (1..=M1_MAX_WORKERS).contains(&b.max_concurrent_workers),
+            format!("budget.max_concurrent_workers must be 1-{M1_MAX_WORKERS}"),
+        );
+        require(
+            b.max_review_rounds <= M1_MAX_REVIEW_ROUNDS,
+            format!("budget.max_review_rounds must be at most {M1_MAX_REVIEW_ROUNDS}"),
+        );
+        require(
+            (1..=86_400).contains(&b.max_runtime_seconds),
+            "budget.max_runtime_seconds must be 1-86400".into(),
+        );
+        let r = &self.routing;
+        require(
+            !r.allow_fallback,
+            "routing.allow_fallback must be false".into(),
+        );
+        require(
+            !r.allow_external_side_effects,
+            "routing.allow_external_side_effects must be false".into(),
+        );
+        require(
+            r.replay_recorded_decisions,
+            "routing.replay_recorded_decisions must be true".into(),
+        );
+        require(
+            r.adapters == ["mock"],
+            "routing.adapters must be [\"mock\"]".into(),
+        );
+        let a = &self.approval;
+        require(
+            !(a.live_run || a.publish || a.change_permissions || a.submit),
+            "every approval must be false: a manifest cannot grant permissions".into(),
+        );
+        if let Some(t) = &self.topology {
+            require(
+                t.max_specialist_slots >= 1,
+                "topology.max_specialist_slots must be at least 1".into(),
+            );
+        }
+        if let Some(g) = &self.gates {
+            require(
+                g.independent_rubric
+                    && g.immutable_source_versions
+                    && g.structured_state
+                    && g.evidence_required
+                    && g.require_exact_attempt_rubric_source_dependency_versions,
+                "gates cannot be disabled".into(),
+            );
+        }
+        if let Some(m) = &self.evidence_memory {
+            require(
+                !m.approval_from_search,
+                "evidence_memory.approval_from_search must be false".into(),
+            );
+        }
+
+        require(
+            (1..=MAX_TASKS).contains(&self.tasks.len()),
+            format!("tasks must contain 1-{MAX_TASKS} entries"),
+        );
+        let ids: BTreeSet<&str> = self.tasks.iter().map(|t| t.id.as_str()).collect();
+        require(ids.len() == self.tasks.len(), "duplicate task id".into());
+        for t in &self.tasks {
+            let id = &t.id;
+            require(
+                valid_id(id),
+                format!("task '{id}': id must be 1-64 characters of [A-Za-z0-9._-]"),
+            );
+            require(
+                r.adapters.contains(&t.adapter),
+                format!(
+                    "task '{id}': adapter '{}' is not in routing.adapters",
+                    t.adapter
+                ),
+            );
+            for d in &t.depends_on {
+                require(
+                    ids.contains(d.as_str()),
+                    format!("task '{id}': unknown dependency '{d}'"),
+                );
+            }
+            require(
+                all_unique(&t.depends_on),
+                format!("task '{id}': duplicate dependency"),
+            );
+            require(
+                all_unique(&t.exclusive_resources)
+                    && t.exclusive_resources.iter().all(|r| !r.trim().is_empty()),
+                format!("task '{id}': exclusive_resources must be unique and non-empty"),
+            );
+            require(
+                t.limits.as_usage().fits_within(b.limit()),
+                format!("task '{id}': limits exceed the run budget"),
+            );
+        }
+        // Unknown dependencies also stop the sort, so only report real cycles.
+        let deps_known = self
+            .tasks
+            .iter()
+            .all(|t| t.depends_on.iter().all(|d| ids.contains(d.as_str())));
+        if deps_known && let Err(stuck) = self.stages() {
+            require(
+                false,
+                format!("dependency cycle involving: {}", stuck.join(", ")),
+            );
+        }
+
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::InvalidManifest(problems))
+        }
+    }
+}
+
+fn valid_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+}
+
+fn all_unique(items: &[String]) -> bool {
+    items.iter().collect::<BTreeSet<_>>().len() == items.len()
+}

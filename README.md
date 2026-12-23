@@ -4,7 +4,7 @@
 
 [Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
 
-> Design proposal v0.3 — no running service, adapters, or benchmark claims yet.
+> Design v0.3 with an M1 local simulator in Rust. No live adapters, running service, or benchmark claims yet.
 
 A **provider-neutral control plane for multi-agent research and engineering**. Give one research question to a coordinator, which decomposes it, routes independent work to existing agents, collects evidence, checks results, and returns a single decision-ready report.
 
@@ -60,14 +60,30 @@ These are design inputs; no performance replication yet.
 - **Evidence:** searchable, versioned event records, not lossy summaries (Hatchery).
 - **Governance:** atomic cost reservations, usage reconciliation and stop controls (AWS AgentCore).
 
-See the [adaptive management design](docs/adaptive-management.en.md) for the four sources, limits and evaluation plan. No implementation or live model calls yet.
+See the [adaptive management design](docs/adaptive-management.en.md) for the four sources, limits and evaluation plan. These parts are not implemented yet, apart from budget reservations and stop controls in the simulator.
+
+## Try the simulator
+
+Needs [Rust](https://rustup.rs/) and a C compiler (on Windows, Visual Studio Build Tools with the C++ workload). It runs mock workers only: no network calls, no spending, and the report is not a research result.
+
+```sh
+cargo build --release
+./target/release/swarm plan examples/research-run.json
+./target/release/swarm run examples/research-run.json --dry-run
+./target/release/swarm report public-paper-pilot-001
+cargo test
+```
+
+State is stored in `runs/swarm.sqlite3` (change it with `--db` or `SWARM_DB`). Running the same manifest again continues an interrupted run. `swarm run` exits with 0 when completed and 3 when the run is blocked, failed, cancelled or waiting.
+
+Not in the simulator yet: dynamic team proposals, shadow routing, evidence search and the peer board.
 
 ## Next milestones
 
 | Milestone | Deliverable |
 |---|---|
 | M0 | Design, contracts, synthetic workload and evaluation plan (this repository) |
-| M1 | Local dry-run scheduler, immutable event log, fake adapters and replay tests |
+| M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
 | M2 | One existing authorized mailbox transport and one model endpoint, read-only pilot |
 | M3 | Two or three specialized workers, verifier, bounded comparison |
 | M4 | Private dashboard and approval queue; add providers individually |
