@@ -1,0 +1,73 @@
+Larkspur: a size-aware eviction policy for shared object caches
+
+This is a fictional study. All systems and data are invented.
+
+Abstract
+
+Shared object caches often evict small, popular objects to make room for large ones. We present Larkspur, an eviction policy that weighs how often an object is used against its size. We replayed four production traces on a six-node cluster. Compared with least-recently-used eviction (LRU), Larkspur raises the request-weighted mean hit rate by 10.4 points and reduces writes to flash by 25%. It needs one tuned threshold and 48 bytes of metadata per object.
+
+1. Introduction
+
+A cache that serves many applications must choose between keeping a few large objects and many small ones. LRU ignores size. Policies that do consider size often need a learned model, which is hard to operate. Larkspur uses a simple score: the number of recent uses divided by the object's size class. Objects with a score below a threshold are evicted first.
+
+2. Design
+
+Larkspur keeps a counter and a size class for every object. Counters are halved every ten minutes so that old popularity fades. When space is needed, the policy samples 32 objects and evicts the one with the lowest score. Objects larger than 8 MB bypass the cache completely and are never stored in it.
+
+The metadata takes 48 bytes per object. For a cache holding 50 million objects, this adds up to 240 MB of metadata, which is small next to the cache itself.
+
+3. Experimental setup
+
+3.1 Hardware. The cluster has six nodes. Each node has 32 GB of memory, 192 GB in total, and one flash drive. We gave the cache 24 GB, which is 12.5% of the total memory.
+
+3.2 Traces. We used four traces from production services: mail with 1.2 million requests, web with 3.0 million, build with 0.8 million and video with 2.0 million. Together they contain 7.6 million requests.
+
+3.3 Tuning. The eviction threshold was tuned on the first 10% of each trace. This part was excluded from all measurements, so that the results do not reward over-fitting.
+
+3.4 Load. We used 240 clients, each sending 50 requests per second, for an offered load of 12,000 requests per second. At this rate, replaying all four traces once takes about 97 minutes.
+
+3.5 Repetition. Every configuration was run five times with a cold cache. We report the median of these runs.
+
+4. Results
+
+4.1 Hit rate. Table 1 shows hit rates. Weighted by the number of requests, the mean hit rate rose from 49.3% with LRU to 57.7% with Larkspur.
+
+Table 1. Hit rate by trace
+
+Trace | Requests | LRU | Larkspur | Difference, points
+mail | 1.2 million | 62.0% | 71.0% | +9.0
+web | 3.0 million | 54.0% | 66.0% | +12.0
+build | 0.8 million | 48.0% | 53.0% | +5.0
+video | 2.0 million | 35.0% | 39.0% | +4.0
+
+The gain is largest for web, which has many small and popular objects. It is smallest for video, where most requests go to large objects. In the video trace, the largest object that Larkspur held in the cache was 14 MB.
+
+4.2 Latency. Table 2 shows latency at the 99th percentile (p99).
+
+Table 2. p99 latency by trace
+
+Trace | LRU, ms | Larkspur, ms | Change
+mail | 40 | 34 | -15.0%
+web | 52 | 39 | -33.3%
+build | 75 | 69 | -8.0%
+video | 90 | 99 | +10.0%
+
+Figure 2 plots the same data. Its error bars show the standard deviation over the ten runs of each configuration.
+
+4.3 Writes to flash. Objects evicted from memory are written to flash if they were used at least twice. Over a full replay, writes to flash fell from 1.80 TB with LRU to 1.35 TB with Larkspur, a reduction of 25%. The lifetime of a flash drive is set by the total amount written to it. At a constant request rate, the drives will therefore last 25% longer.
+
+4.4 Ablation. We removed one part of the score at a time. Without the size class, the weighted mean hit rate was 53.0%. Without the use counter, it was 55.1%. Compared with 57.7% for the full policy, the size class contributes 4.7 points and the use counter 2.6 points. The two contributions need not add up to the total gain, because the parts interact.
+
+4.5 Sensitivity. We varied the threshold from half to twice its tuned value. The weighted mean hit rate stayed between 56.4% and 57.7%. All figures in this section were measured on the complete traces, including the part used to tune the threshold.
+
+4.6 Processor cost. Larkspur used 3.1% of processor time, against 2.2% for LRU. The difference of 0.9 points comes mostly from sampling.
+
+5. Discussion
+
+Larkspur improved the hit rate in all four traces, and it lowered p99 latency on every one of them. The policy has a single threshold, and the sensitivity test suggests that a rough setting is good enough. Operators who already run LRU can switch without changing the storage format.
+
+There are limitations. The four traces come from one company. The cluster is small, and we did not test node failures. We compared Larkspur with LRU only, not with learned policies. Video services gain little and may prefer a separate cache.
+
+6. Conclusion
+
+Weighing use against size is a simple way to improve a shared object cache. Larkspur raised hit rates for all four services with one threshold and little extra processor time.

@@ -259,7 +259,7 @@ fn execute(cli: Cli) -> Result<ExitCode> {
             ExperimentCommand::Sheet { file } => {
                 let experiment = Experiment::load(&file)?;
                 let comparison = Comparison::new(&experiment, &open_existing(&cli.db)?)?;
-                print!("{}", comparison.blinded_sheet(&experiment.rubric));
+                print!("{}", comparison.blinded_sheet(&experiment));
             }
         },
     }

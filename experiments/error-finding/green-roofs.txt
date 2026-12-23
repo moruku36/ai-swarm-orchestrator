@@ -1,0 +1,63 @@
+Wild bees on 48 green roofs: planting type matters more than roof age
+
+This is a fictional study. All places and data are invented.
+
+Abstract
+
+Green roofs can offer habitat for wild bees in dense cities, but planting types differ. We surveyed 48 green roofs in one city from April to August. We recorded 2,030 wild bees of 44 species. Meadow roofs had the most bees per roof, and flower cover was the best single predictor of bee counts. We recommend meadow planting where the roof can carry the extra weight.
+
+1. Introduction
+
+Wild bees need flowers and nesting places within a short flight of each other. Cities have few open spaces, and roofs are a large unused area. Most green roofs are planted with sedum, which is light and survives drought but flowers for a short time. Meadow planting needs deeper soil. Mixed roofs combine sedum with patches of meadow plants. Few studies have compared the three types in the same city and year.
+
+2. Methods
+
+2.1 Roofs. We chose 48 roofs from the city register: 20 sedum roofs, 16 meadow roofs and 12 mixed roofs. All were at least two years old. By building height, 15 roofs were below 10 m, 21 were between 10 m and 30 m, and 14 were above 30 m.
+
+2.2 Surveys. Each roof was visited once a month from April to August, which gives 240 planned visits. Nine visits were cancelled because of rain and could not be repeated, so 231 visits were completed. We worked between 10:00 and 16:00, and only when the air temperature was at least 15 °C, because many species do not fly in cooler weather.
+
+2.3 Transects. On each visit, one observer walked three transects of 20 m by 2 m, an area of 120 square metres per visit. All wild bees within the transects were counted. Honey bees were ignored. Bees that could not be identified on the wing were caught, identified and released.
+
+2.4 Flower cover. The observer estimated the share of each transect covered by open flowers. Two observers estimated 30 transects independently, and their estimates differed by 4 percentage points on average.
+
+2.5 Analysis. We compared the number of bees per roof between planting types with a one-way analysis of variance. We then related bee counts to flower cover, building height and roof age. The threshold for significance was p < 0.05.
+
+3. Results
+
+3.1 Bee counts. Table 1 shows the bees recorded on each type of roof.
+
+Table 1. Wild bees by planting type
+
+Type | Roofs | Bees | Bees per roof | Share of all bees | Species
+Sedum | 20 | 640 | 32.0 | 27.8% | 21
+Meadow | 16 | 1,120 | 70.0 | 48.7% | 38
+Mixed | 12 | 540 | 45.0 | 23.5% | 30
+All | 48 | 2,300 | 47.9 | 100.0% | 44
+
+Many species were found on more than one type of roof, so the species numbers do not add up to 44.
+
+The number of bees per roof differed between planting types (F(2, 47) = 9.6, p < 0.001). Meadow roofs had 3.2 times as many bees per roof as sedum roofs.
+
+Across all completed visits, this corresponds to a density of 0.83 bees per 100 square metres of transect walked.
+
+3.2 Species. Of the 44 species, 33 (75.0%) are native to the region. The other 13 species were introduced. The most common species was a small sweat bee, with 414 individuals, or 18.0% of all bees. Eleven species were seen only once.
+
+3.3 Flower cover. Mean flower cover was 14% on sedum roofs, 31% on meadow roofs and 22% on mixed roofs. Bee counts rose with flower cover (r = 0.61), which explained 37% of the variation between roofs.
+
+3.4 Building height. Bee counts fell as building height increased (r = 0.34, p = 0.02). The highest roof in the study, at 62 m, still had 19 bees of seven species.
+
+3.5 Roof age. The roofs were between 2 and 17 years old. Each additional year of age was associated with 0.8 more bees per roof (95% CI -0.5 to 2.1), a statistically significant effect.
+
+3.6 Weather. The mean air temperature during surveys was 21 °C. The coolest survey was carried out in April at 11 °C, and the warmest in July at 31 °C. Leaving out the ten warmest visits did not change the results.
+
+4. Discussion
+
+Planting type was closely linked to the number of bees. Meadow roofs had the most bees per roof and the most species. Mixed roofs, which had the fewest bees per roof of the three types, still supported 30 species. This suggests that small patches of meadow plants are useful even where a full meadow is too heavy.
+
+Flower cover explains part of the difference. Sedum flowers mainly in June and July, while meadow plants flowered in every month of the survey.
+
+The study has limitations. We surveyed one city in one year. Owners who allowed access may care more for their roofs than others do. We counted bees that visited flowers and did not look for nests. Because roofs were not assigned to planting types at random, the differences may have other causes, such as soil depth.
+
+5. Conclusion
+
+Meadow planting supported more wild bees than sedum planting in this city. Where weight limits rule out a full meadow, mixed planting is a reasonable choice.

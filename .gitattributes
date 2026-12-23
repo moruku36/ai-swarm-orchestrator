@@ -1,0 +1,2 @@
+# Snapshot hashes cover the exact bytes, so line endings must not change.
+experiments/**/*.txt text eol=lf
