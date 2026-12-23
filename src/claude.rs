@@ -16,7 +16,7 @@ use crate::manifest::{CLAUDE_ADAPTER, MicroUsd, Usage};
 /// The CLI may pass its own cap by one response, so it is told to stop earlier
 /// than the amount reserved.
 const CLI_BUDGET_PERCENT: u64 = 80;
-const MAX_OUTPUT_TOKENS: &str = "8000";
+const MAX_OUTPUT_TOKENS: &str = "16000";
 const MAX_ERROR_CHARS: usize = 300;
 const BUDGET_REACHED: &str = "error_max_budget_usd";
 

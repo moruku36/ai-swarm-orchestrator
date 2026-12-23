@@ -1,0 +1,210 @@
+{
+  "title": "Planted errors in clinic-network.txt",
+  "score_limitations": true,
+  "items": [
+    {
+      "id": "row-total",
+      "topic": "calculation",
+      "description": "Juniperの年間合計は12,991で、13,091ではない",
+      "evidence": "Juniper | 3,255 | 3,866 | 3,640 | 2,230 | 13,091",
+      "terms": [
+        [
+          "juniper"
+        ],
+        [
+          "13,091",
+          "13091"
+        ],
+        [
+          "12,991",
+          "12991"
+        ]
+      ]
+    },
+    {
+      "id": "region-quarter",
+      "topic": "calculation",
+      "description": "Southの第3四半期の合計は14,157で、13,857ではない",
+      "evidence": "South, all clinics | 20,422 | 17,873 | 13,857 | 18,019 | 70,471",
+      "terms": [
+        [
+          "south"
+        ],
+        [
+          "13,857",
+          "13857"
+        ],
+        [
+          "14,157",
+          "14157"
+        ]
+      ]
+    },
+    {
+      "id": "per-fte",
+      "topic": "calculation",
+      "description": "Firの1人あたり件数は約670で、760ではない",
+      "evidence": "Fir | 17.5 | 760",
+      "terms": [
+        [
+          "fir"
+        ],
+        [
+          "760",
+          "760"
+        ],
+        [
+          "670",
+          "670",
+          "670",
+          "670",
+          "671",
+          "671"
+        ]
+      ]
+    },
+    {
+      "id": "budget-share",
+      "topic": "calculation",
+      "description": "Southの超過は予算の3.0%で、4.0%ではない",
+      "evidence": "South | 6,410 | 6,602 | +192 | +4.0%",
+      "terms": [
+        [
+          "south"
+        ],
+        [
+          "4.0",
+          "4%"
+        ],
+        [
+          "3.0",
+          "3%",
+          "2.99"
+        ]
+      ]
+    },
+    {
+      "id": "growth",
+      "topic": "calculation",
+      "description": "前年281,850件からの伸びは4.7%で、6.3%ではない",
+      "evidence": "The network recorded 295,092 visits, up 6.3% from 281,850 in the year before.",
+      "terms": [
+        [
+          "6.3"
+        ],
+        [
+          "4.6",
+          "4.7",
+          "4.70"
+        ]
+      ]
+    },
+    {
+      "id": "count-12000",
+      "topic": "calculation",
+      "description": "12,000件を超えた診療所は14か所で、15か所ではない",
+      "evidence": "Fifteen of the 24 clinics recorded more than 12,000 visits",
+      "terms": [
+        [
+          "12,000",
+          "12000"
+        ],
+        [
+          "fifteen",
+          "15"
+        ],
+        [
+          "fourteen",
+          "14"
+        ]
+      ]
+    },
+    {
+      "id": "lowest-fte",
+      "topic": "direction",
+      "description": "1人あたり件数が最少なのはQuinceで、Larchではない",
+      "evidence": "the lowest was Larch",
+      "terms": [
+        [
+          "quince"
+        ],
+        [
+          "larch"
+        ],
+        [
+          "lowest",
+          "fewest",
+          "fewer",
+          "lower",
+          "least"
+        ]
+      ]
+    },
+    {
+      "id": "busiest",
+      "topic": "direction",
+      "description": "Eastで最も多いのはJuniperで、Kelpではない",
+      "evidence": "Kelp was the busiest clinic in the region",
+      "terms": [
+        [
+          "juniper"
+        ],
+        [
+          "kelp"
+        ],
+        [
+          "busiest",
+          "most visits",
+          "highest",
+          "more visits",
+          "largest",
+          "more than"
+        ]
+      ]
+    },
+    {
+      "id": "every-quarter",
+      "topic": "direction",
+      "description": "Thymeは第3四半期に減ったので「毎四半期増加」ではない（3,323→3,276）",
+      "evidence": "At Thyme, visits rose in every quarter of the year",
+      "terms": [
+        [
+          "thyme"
+        ],
+        [
+          "q3",
+          "third quarter",
+          "third-quarter"
+        ],
+        [
+          "fell",
+          "fall",
+          "drop",
+          "declin",
+          "decreas",
+          "lower",
+          "dip",
+          "down"
+        ]
+      ]
+    },
+    {
+      "id": "west-share",
+      "topic": "calculation",
+      "description": "Westの割合は28.1%で、30.0%ではない",
+      "evidence": "The West region accounted for 30.0% of all visits.",
+      "terms": [
+        [
+          "west"
+        ],
+        [
+          "30.0"
+        ],
+        [
+          "28.1",
+          "28.11"
+        ]
+      ]
+    }
+  ]
+}

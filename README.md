@@ -107,7 +107,11 @@ The approval hash covers the rubric, every arm and both caps, so nothing can cha
 
 First result: on one paper with three runs each, the five-task team cost about 8 times as much as one worker, with no clear gain in key facts covered. See the [results and their limits](experiments/magentic-one/RESULTS.md).
 
-Second result: on three short fictional studies with ten planted errors each, one worker, one worker rereading its answer and a four-task team all found every error. The team cost about 9 times as much as one worker. The test was too easy to rank them on quality. See the [results](experiments/error-finding/RESULTS.md). An experiment lists several documents under `cases`.
+Second result: on three short fictional studies with ten planted errors each, one worker, one worker rereading its answer and a four-task team all found every error. The team cost about 9 times as much as one worker. The test was too easy to rank them on quality. See the [results](experiments/error-finding/RESULTS.md).
+
+Third result: we tried three harder files on one worker alone, to find a task where a team could help. It found all ten planted errors in every answer, although a rule in our own evidence gate rejected the answers for one file. See the [results](experiments/hard-tasks/RESULTS.md). So far, start with one worker; we have not found a task here that justifies a team.
+
+An experiment lists several documents under `cases`.
 
 Not implemented yet: dynamic team proposals, shadow routing, evidence search and the peer board.
 
@@ -118,7 +122,7 @@ Not implemented yet: dynamic team proposals, shadow routing, evidence search and
 | M0 | Design, contracts, synthetic workload and evaluation plan (this repository) |
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
 | M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport |
-| M3 | Two or three specialized workers, verifier, bounded comparison (two small comparisons done; neither shows a clear quality gain from a team) |
+| M3 | Two or three specialized workers, verifier, bounded comparison (two small comparisons and one difficulty test done; no clear quality gain from a team found) |
 | M4 | Private dashboard and approval queue; add providers individually |
 
 Start with one public-paper investigation, not automatic production changes or competition submissions. All integration and live execution gates remain closed until separately validated.

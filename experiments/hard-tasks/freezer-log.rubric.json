@@ -1,0 +1,206 @@
+{
+  "title": "Planted errors in freezer-log.txt",
+  "score_limitations": true,
+  "items": [
+    {
+      "id": "unreturned",
+      "topic": "state",
+      "description": "#082：K945は持ち出し中（返却の記録なし）なのに移動している",
+      "evidence": "#082 | 2026-04-21 | Wen | K945 | move from E to C",
+      "terms": [
+        [
+          "k945"
+        ],
+        [
+          "move"
+        ],
+        [
+          "return",
+          "taken out",
+          "still out",
+          "checked out",
+          "was out"
+        ]
+      ]
+    },
+    {
+      "id": "blood",
+      "topic": "rule",
+      "description": "#107：血液の箱K381は冷凍庫AかBにしか置けないのに、Eへ移動している",
+      "evidence": "#107 | 2026-05-04 | Tomas | K381 | move from B to E",
+      "terms": [
+        [
+          "k381"
+        ],
+        [
+          "blood"
+        ]
+      ]
+    },
+    {
+      "id": "fourth",
+      "topic": "count",
+      "description": "#094：K256の4回目の持ち出し。上限は3回",
+      "evidence": "#094 | 2026-04-24 | Wen | K256 | take out of B",
+      "terms": [
+        [
+          "k256"
+        ],
+        [
+          "four",
+          "4 times",
+          "4th"
+        ]
+      ]
+    },
+    {
+      "id": "full",
+      "topic": "count",
+      "description": "#102：K851の移動先Aはすでに9箱で満杯",
+      "evidence": "#102 | 2026-04-30 | Tomas | K851 | move from E to A",
+      "terms": [
+        [
+          "k851"
+        ],
+        [
+          "full",
+          "capacity",
+          "nine",
+          "9 box",
+          "10 box",
+          "ten box",
+          "tenth",
+          "limit",
+          "10th"
+        ]
+      ]
+    },
+    {
+      "id": "late",
+      "topic": "date",
+      "description": "#054：K759は2026-03-27に持ち出され、返却は5日後。上限は3日",
+      "evidence": "#054 | 2026-04-01 | Ines | K759 | return to E",
+      "terms": [
+        [
+          "k759"
+        ],
+        [
+          "return"
+        ],
+        [
+          "days",
+          "late"
+        ]
+      ]
+    },
+    {
+      "id": "person",
+      "topic": "rule",
+      "description": "#120：K249を持ち出したのはInesだが、Wenが返却している",
+      "evidence": "#120 | 2026-05-14 | Wen | K249 | return to D",
+      "terms": [
+        [
+          "k249"
+        ],
+        [
+          "ines"
+        ],
+        [
+          "wen"
+        ],
+        [
+          "return"
+        ]
+      ]
+    },
+    {
+      "id": "place",
+      "topic": "rule",
+      "description": "#111：K225はAから持ち出されたのに、Bへ返却されている",
+      "evidence": "#111 | 2026-05-07 | Wen | K225 | return to B",
+      "terms": [
+        [
+          "k225"
+        ],
+        [
+          "return"
+        ],
+        [
+          "taken",
+          "take",
+          "took",
+          "removed",
+          "original",
+          "came",
+          "checked out"
+        ]
+      ]
+    },
+    {
+      "id": "origin",
+      "topic": "state",
+      "description": "#030：K901はAにあるはずなのに、Bからの移動になっている",
+      "evidence": "#030 | 2026-03-18 | Ines | K901 | move from B to E",
+      "terms": [
+        [
+          "k901"
+        ],
+        [
+          "move",
+          "from"
+        ],
+        [
+          "was in",
+          "stored in",
+          "returned to",
+          "moved to",
+          "held in",
+          "located",
+          "not in",
+          "actually",
+          "location",
+          "had been",
+          "put in",
+          "placed",
+          "last",
+          "sat in",
+          " in a"
+        ]
+      ]
+    },
+    {
+      "id": "closing-table",
+      "topic": "state",
+      "description": "最後の一覧でK576はDにあるが、記録どおりならEにある",
+      "evidence": "D | 8 | K249, K389, K489, K576, K694, K781, K786, K974",
+      "terms": [
+        [
+          "k576"
+        ],
+        [
+          "table 2",
+          "closing",
+          "final",
+          "section 4",
+          "end of the log",
+          "inventory",
+          "at the end"
+        ]
+      ]
+    },
+    {
+      "id": "take-outs",
+      "topic": "count",
+      "description": "持ち出しは全部で34回で、37回ではない",
+      "evidence": "boxes were taken out 37 times in total",
+      "terms": [
+        [
+          "37"
+        ],
+        [
+          "34"
+        ]
+      ]
+    }
+  ]
+}

@@ -74,9 +74,17 @@ pub fn check(
             .collect();
         if !cited.is_empty() {
             let quote = normalize(claim.quote.as_deref().unwrap_or_default());
-            if quote.chars().count() < MIN_QUOTE_CHARS {
+            let length = quote.chars().count();
+            if length == 0 {
                 return Err(format!(
-                    "claim {n} needs a verbatim quote of at least {MIN_QUOTE_CHARS} characters"
+                    "claim {n} has no quote; it needs a verbatim one of at least {MIN_QUOTE_CHARS} characters"
+                ));
+            }
+            // Say how to fix it: a short table row cannot reach the minimum alone.
+            if length < MIN_QUOTE_CHARS {
+                return Err(format!(
+                    "claim {n}: the quote has {length} characters but needs at least \
+                     {MIN_QUOTE_CHARS}; extend it into the text or table row before or after it"
                 ));
             }
             if !cited.iter().any(|text| normalize(text).contains(&quote)) {
