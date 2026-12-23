@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use crate::clock::Clock;
-use crate::manifest::{MicroUsd, TaskSpec, Usage};
+use crate::manifest::{MOCK_ADAPTER, MicroUsd, TaskSpec, Usage};
 use crate::verifier::{EvidenceClaim, WorkerOutput};
 
 #[derive(Debug, Clone)]
@@ -21,6 +21,10 @@ pub struct TaskRequest {
     pub attempt: u32,
     /// Accepted artifact hash per dependency.
     pub dependencies: BTreeMap<String, String>,
+    /// Accepted output per dependency.
+    pub dependency_outputs: BTreeMap<String, String>,
+    /// Frozen text per source.
+    pub snapshots: BTreeMap<String, String>,
     /// Why the previous attempt was sent back, if it was.
     pub feedback: Option<String>,
 }
@@ -43,6 +47,8 @@ pub struct Collected {
     pub result: Result<String, String>,
     /// None when the provider did not report usage.
     pub usage: Option<Usage>,
+    /// Models the provider reports having used.
+    pub models: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -133,7 +139,7 @@ impl MockAdapter {
 impl Adapter for MockAdapter {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
-            name: "mock",
+            name: MOCK_ADAPTER,
             read_only: true,
             uses_network: false,
         }
@@ -196,6 +202,11 @@ impl Adapter for MockAdapter {
                     request.task.id, request.task.output
                 ),
                 sources,
+                quote: request
+                    .snapshots
+                    .values()
+                    .next()
+                    .map(|text| text.chars().take(200).collect()),
             }],
             limitations: vec!["Mock output; no source was read.".into()],
             open_questions: Vec::new(),
@@ -221,6 +232,7 @@ impl Adapter for MockAdapter {
                 Ok(serde_json::to_string(&output).expect("worker output serializes"))
             }),
             usage,
+            models: Vec::new(),
         }
     }
 

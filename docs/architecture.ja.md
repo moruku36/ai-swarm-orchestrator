@@ -115,9 +115,11 @@ M1ではRust・SQLite WAL・JSON契約・CLI・模擬ワーカー。まずはプ
 
 **言語の決定（2026-12-23）：** 以前の案はPython 3標準ライブラリだった。状態を型で表して遷移の処理漏れをコンパイル時に検出でき、ラボ機には実行ファイル1つを置けばよいことから、本人がRustを選択した。代わりにコンパイラと少数の外部クレート（`rusqlite`、`serde`、`clap`、`sha2`、`thiserror`）が必要になる。予算やリースの規則は型では証明できないため、SQLiteトランザクションと障害注入テストで確認する。アダプターは将来、JSONをやり取りする別プロセスにでき、その場合の言語は問わない。
 
-インターフェース（Webサービス以外はM1で実装済み）：
+**実際のAIを使う試験実行（M2）：** マニフェスト自体は承認にならない。本人が、上限を含む内容のハッシュを`swarm run --live --approve`に渡して、その内容だけを承認する。承認はイベントとして記録し、なければ台帳が起動を拒否する。最初のアダプターはClaude Code CLIを子プロセスとして動かし、ツールなし・モデル固定・許可した環境変数のみとする。外部呼び出し1回はCLIプロセス1回を指す。ワーカーは台帳に保存した出典の固定テキストを読み、引用はそれと照合する。
+
+インターフェース（Webサービス以外は実装済み）：
 - `swarm plan <manifest>`：構成、依存関係、予算を模擬確認。
-- `swarm run <manifest> --dry-run`、`swarm status <run-id>`、`swarm report <run-id>`、`swarm cancel <run-id>`。
+- `swarm run <manifest> --dry-run`、`swarm run <manifest> --live --approve <scope-hash>`、`swarm status <run-id>`、`swarm report <run-id>`、`swarm cancel <run-id>`。
 - `swarm resolve <run-id> <task-id> --action retry|confirm-stopped --note <理由>`：保留中のタスクに対する本人の判断を記録。
 - 将来の非公開認証付きWebサービス：実行登録、タスク時系列/DAG、証跡、操作ごとの承認、停止、報告出力。先に読み取りUIを作り、サーバー側でアクセス制御を行う。一般公開や自動デプロイはしない。
 

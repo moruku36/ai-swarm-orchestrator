@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
@@ -8,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use crate::adapter::Capabilities;
 use crate::clock::Clock;
 use crate::event::{BlockKind, Claim, Event, Resolution};
-use crate::manifest::{Manifest, Usage};
+use crate::manifest::{Manifest, Mode, Usage};
 use crate::state::{RunState, RunStatus, TaskState};
 use crate::{Error, Result, sha256_hex, verifier};
 
@@ -43,11 +44,15 @@ CREATE TABLE resource_leases (
 ";
 
 /// The single authority for run state. Every mutation takes SQLite's write
-/// lock, replays the run, checks the rules and appends events in one
-/// transaction, so concurrent processes cannot act on stale state.
+/// lock, brings the run up to date from the event log, checks the rules and
+/// appends events in one transaction, so concurrent processes cannot act on
+/// stale state.
 pub struct Ledger {
     conn: Connection,
     clock: Rc<dyn Clock>,
+    /// Verified replays, so each access only reads events added since the last.
+    /// A new process always replays and verifies from the start.
+    cache: RefCell<BTreeMap<String, Replay>>,
 }
 
 /// What a worker presents to have its result recorded. The versions must match
@@ -61,6 +66,7 @@ pub struct WorkerReceipt {
     pub dependencies: BTreeMap<String, String>,
     pub output: String,
     pub usage: Option<Usage>,
+    pub models: Vec<String>,
 }
 
 impl WorkerReceipt {
@@ -73,6 +79,7 @@ impl WorkerReceipt {
             dependencies: claim.dependencies.clone(),
             output,
             usage,
+            models: Vec::new(),
         }
     }
 }
@@ -116,7 +123,11 @@ impl Ledger {
             }
         }
         tx.commit()?;
-        Ok(Self { conn, clock })
+        Ok(Self {
+            conn,
+            clock,
+            cache: RefCell::default(),
+        })
     }
 
     pub fn now_ms(&self) -> u64 {
@@ -124,20 +135,37 @@ impl Ledger {
     }
 
     /// Creates the run, or resumes it if the approved scope is identical.
-    pub fn create_run(&mut self, manifest: &Manifest) -> Result<CreateOutcome> {
+    /// `snapshots` holds the text of each `source_snapshots` entry, in order.
+    pub fn create_run(
+        &mut self,
+        manifest: &Manifest,
+        snapshots: &[String],
+    ) -> Result<CreateOutcome> {
         manifest.validate()?;
         let scope_hash = manifest.scope_hash()?;
         let now = self.clock.now_ms();
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        match load(&tx, &manifest.run_id) {
-            Ok(existing) if existing.state.scope_hash == scope_hash => {
+        match Replay::default().catch_up(&tx, &manifest.run_id) {
+            Ok(existing) if existing.run_state().scope_hash == scope_hash => {
                 return Ok(CreateOutcome::Resumed);
             }
             Ok(_) => return Err(Error::ScopeChanged(manifest.run_id.clone())),
             Err(Error::RunNotFound(_)) => {}
             Err(e) => return Err(e),
+        }
+        if snapshots.len() != manifest.source_snapshots.len() {
+            return Err(Error::Refused("a source snapshot is missing".into()));
+        }
+        for (text, spec) in snapshots.iter().zip(&manifest.source_snapshots) {
+            if sha256_hex(text.as_bytes()) != spec.sha256 {
+                return Err(Error::Refused(format!(
+                    "snapshot of '{}' does not match its sha256",
+                    spec.source
+                )));
+            }
+            store_artifact(&tx, &spec.sha256, text)?;
         }
         let created = Event::RunCreated {
             manifest: Box::new(manifest.clone()),
@@ -150,15 +178,49 @@ impl Ledger {
 
     /// Current state, rebuilt and verified from the event log.
     pub fn load(&self, run_id: &str) -> Result<RunState> {
-        Ok(load(&self.conn, run_id)?.state)
+        let replay = self.cache.borrow_mut().remove(run_id).unwrap_or_default();
+        let replay = replay.catch_up(&self.conn, run_id)?;
+        let state = replay.run_state().clone();
+        self.cache.borrow_mut().insert(run_id.into(), replay);
+        Ok(state)
     }
 
     pub fn events(&self, run_id: &str) -> Result<Vec<(u64, Event)>> {
-        Ok(load(&self.conn, run_id)?.events)
+        // Verify the chain before handing out its contents.
+        Replay::default().catch_up(&self.conn, run_id)?;
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT at_ms, payload FROM events WHERE run_id = ?1 ORDER BY seq")?;
+        let rows = stmt.query_map([run_id], |r| {
+            Ok((r.get::<_, i64>(0)? as u64, r.get::<_, String>(1)?))
+        })?;
+        rows.map(|row| {
+            let (at_ms, payload) = row?;
+            Ok((at_ms, serde_json::from_str(&payload)?))
+        })
+        .collect()
     }
 
     pub fn artifact(&self, hash: &str) -> Result<String> {
         artifact(&self.conn, hash)
+    }
+
+    /// Frozen text of each source that has a snapshot.
+    pub fn snapshots(&self, manifest: &Manifest) -> Result<BTreeMap<String, String>> {
+        snapshots(&self.conn, manifest)
+    }
+
+    /// Records the owner's approval of this exact scope, including its limits.
+    pub fn approve(&mut self, run_id: &str, scope_hash: &str, actor: &str) -> Result<()> {
+        self.mutate(run_id, |run| {
+            if run.state.approved && run.state.scope_hash == scope_hash {
+                return Ok(());
+            }
+            run.emit(Event::RunApproved {
+                scope_hash: scope_hash.into(),
+                actor: actor.into(),
+            })
+        })
     }
 
     /// Applies every rule that depends only on time and existing state:
@@ -179,12 +241,18 @@ impl Ledger {
         caps: &Capabilities,
         lease_ms: u64,
     ) -> Result<Option<Claim>> {
-        if caps.uses_network {
-            return Err(Error::Refused(
-                "adapters that use the network are disabled in M1".into(),
-            ));
-        }
         self.mutate(run_id, |run| {
+            let live = run.state.manifest.mode == Mode::Live;
+            if caps.uses_network && !live {
+                return Err(Error::Refused(
+                    "this adapter uses the network, but the run is a dry run".into(),
+                ));
+            }
+            if live && !run.state.approved {
+                return Err(Error::Refused(
+                    "live run has not been approved by the owner".into(),
+                ));
+            }
             run.housekeeping()?;
             if run.state.cancel_reason.is_some()
                 || run.state.count(TaskState::Running) >= run.state.manifest.slots()
@@ -293,15 +361,13 @@ impl Ledger {
                 .as_ref()
                 .map(|c| c.reserved)
                 .unwrap_or_default();
-            run.tx.execute(
-                "INSERT OR IGNORE INTO artifacts (hash, content) VALUES (?1, ?2)",
-                params![artifact, receipt.output],
-            )?;
+            store_artifact(&run.tx, &artifact, &receipt.output)?;
             run.emit(Event::ResultSubmitted {
                 task: receipt.task.clone(),
                 fence: receipt.fence,
                 artifact,
                 usage: receipt.usage,
+                models: receipt.models.clone(),
             })?;
             if let Some(used) = receipt.usage.filter(|u| !u.fits_within(reserved)) {
                 run.emit(Event::TaskBlocked {
@@ -345,6 +411,10 @@ impl Ledger {
     /// Runs the evidence gate on every submitted result.
     pub fn review(&mut self, run_id: &str) -> Result<()> {
         self.mutate(run_id, |run| {
+            if run.state.count(TaskState::Review) == 0 {
+                return Ok(());
+            }
+            let snapshots = snapshots(&run.tx, &run.state.manifest)?;
             for spec in run.state.manifest.tasks.clone() {
                 let task = &run.state.tasks[&spec.id];
                 if task.state != TaskState::Review {
@@ -358,7 +428,7 @@ impl Ledger {
                 let dependencies = run.dependency_artifacts(&spec.depends_on);
                 let task = spec.id.clone();
                 run.emit(
-                    match verifier::check(&run.state.manifest, &dependencies, &output) {
+                    match verifier::check(&run.state.manifest, &snapshots, &dependencies, &output) {
                         Ok(_) => Event::TaskAccepted {
                             task,
                             artifact: receipt.artifact,
@@ -447,17 +517,34 @@ impl Ledger {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         // Read the clock after acquiring the lock: waiting for it takes time.
         let now = self.clock.now_ms();
-        let loaded = load(&tx, run_id)?;
+        // Taken out of the cache, so an error discards uncommitted changes.
+        let replay = self.cache.borrow_mut().remove(run_id).unwrap_or_default();
+        let replay = replay.catch_up(&tx, run_id)?;
         let mut run = RunTx {
             tx,
             run_id,
-            now: now.max(loaded.last_at_ms),
-            state: loaded.state,
-            seq: loaded.last_seq,
-            hash: loaded.last_hash,
+            now: now.max(replay.at_ms),
+            seq: replay.seq,
+            hash: replay.hash.clone(),
+            state: replay.into_state(),
         };
         let value = f(&mut run)?;
-        run.tx.commit()?;
+        let RunTx {
+            tx,
+            now,
+            state,
+            seq,
+            hash,
+            ..
+        } = run;
+        tx.commit()?;
+        let replay = Replay {
+            state: Some(state),
+            seq,
+            at_ms: now,
+            hash,
+        };
+        self.cache.borrow_mut().insert(run_id.into(), replay);
         Ok(value)
     }
 }
@@ -612,52 +699,62 @@ impl RunTx<'_> {
     }
 }
 
-struct Loaded {
-    state: RunState,
-    events: Vec<(u64, Event)>,
-    last_seq: u64,
-    last_at_ms: u64,
-    last_hash: String,
+/// A run rebuilt from its events up to `seq`.
+#[derive(Default)]
+struct Replay {
+    state: Option<RunState>,
+    seq: u64,
+    at_ms: u64,
+    hash: String,
 }
 
-fn load(conn: &Connection, run_id: &str) -> Result<Loaded> {
-    let mut stmt = conn.prepare_cached(
-        "SELECT seq, at_ms, payload, prev_hash, hash FROM events WHERE run_id = ?1 ORDER BY seq",
-    )?;
-    let mut rows = stmt.query([run_id])?;
-    let mut state: Option<RunState> = None;
-    let mut events = Vec::new();
-    let (mut last_seq, mut last_at_ms, mut last_hash) = (0, 0, String::new());
-    while let Some(row) = rows.next()? {
-        let (seq, at_ms) = (row.get::<_, i64>(0)? as u64, row.get::<_, i64>(1)? as u64);
-        let (payload, prev, hash): (String, String, String) =
-            (row.get(2)?, row.get(3)?, row.get(4)?);
-        let corrupt = |reason: String| Error::Corrupt {
-            run_id: run_id.into(),
-            seq,
-            reason,
-        };
-        if seq != last_seq + 1 || prev != last_hash {
-            return Err(corrupt("an event is missing or out of order".into()));
+impl Replay {
+    /// Applies and verifies every event after `seq`.
+    fn catch_up(mut self, conn: &Connection, run_id: &str) -> Result<Self> {
+        let mut stmt = conn.prepare_cached(
+            "SELECT seq, at_ms, payload, prev_hash, hash FROM events
+             WHERE run_id = ?1 AND seq > ?2 ORDER BY seq",
+        )?;
+        let mut rows = stmt.query(params![run_id, self.seq as i64])?;
+        while let Some(row) = rows.next()? {
+            let (seq, at_ms) = (row.get::<_, i64>(0)? as u64, row.get::<_, i64>(1)? as u64);
+            let (payload, prev, hash): (String, String, String) =
+                (row.get(2)?, row.get(3)?, row.get(4)?);
+            let corrupt = |reason: String| Error::Corrupt {
+                run_id: run_id.into(),
+                seq,
+                reason,
+            };
+            if seq != self.seq + 1 || prev != self.hash {
+                return Err(corrupt("an event is missing or out of order".into()));
+            }
+            if hash != event_hash(run_id, seq, at_ms, &payload, &prev) {
+                return Err(corrupt("event content does not match its hash".into()));
+            }
+            let event: Event =
+                serde_json::from_str(&payload).map_err(|e| corrupt(e.to_string()))?;
+            match &mut self.state {
+                None => {
+                    self.state =
+                        Some(RunState::create(&event).map_err(|e| corrupt(e.to_string()))?);
+                }
+                Some(s) => s.apply(&event, at_ms).map_err(|e| corrupt(e.to_string()))?,
+            }
+            (self.seq, self.at_ms, self.hash) = (seq, at_ms, hash);
         }
-        if hash != event_hash(run_id, seq, at_ms, &payload, &prev) {
-            return Err(corrupt("event content does not match its hash".into()));
+        if self.state.is_none() {
+            return Err(Error::RunNotFound(run_id.into()));
         }
-        let event: Event = serde_json::from_str(&payload).map_err(|e| corrupt(e.to_string()))?;
-        match &mut state {
-            None => state = Some(RunState::create(&event).map_err(|e| corrupt(e.to_string()))?),
-            Some(s) => s.apply(&event, at_ms).map_err(|e| corrupt(e.to_string()))?,
-        }
-        events.push((at_ms, event));
-        (last_seq, last_at_ms, last_hash) = (seq, at_ms, hash);
+        Ok(self)
     }
-    Ok(Loaded {
-        state: state.ok_or_else(|| Error::RunNotFound(run_id.into()))?,
-        events,
-        last_seq,
-        last_at_ms,
-        last_hash,
-    })
+
+    fn run_state(&self) -> &RunState {
+        self.state.as_ref().expect("catch_up requires a run")
+    }
+
+    fn into_state(self) -> RunState {
+        self.state.expect("catch_up requires a run")
+    }
 }
 
 fn append(
@@ -699,4 +796,20 @@ fn artifact(conn: &Connection, hash: &str) -> Result<String> {
         ))),
         None => Err(Error::Refused(format!("artifact {hash} is missing"))),
     }
+}
+
+fn store_artifact(conn: &Connection, hash: &str, content: &str) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO artifacts (hash, content) VALUES (?1, ?2)",
+        params![hash, content],
+    )?;
+    Ok(())
+}
+
+fn snapshots(conn: &Connection, manifest: &Manifest) -> Result<BTreeMap<String, String>> {
+    manifest
+        .source_snapshots
+        .iter()
+        .map(|s| Ok((s.source.clone(), artifact(conn, &s.sha256)?)))
+        .collect()
 }

@@ -6,8 +6,13 @@ use crate::{Error, Result, sha256_hex};
 
 pub const SCHEMA_VERSION: &str = "0.3-proposal";
 const MAX_TASKS: usize = 64;
-const M1_MAX_WORKERS: u32 = 2;
-const M1_MAX_REVIEW_ROUNDS: u32 = 1;
+const MAX_WORKERS: u32 = 2;
+const MAX_REVIEW_ROUNDS: u32 = 1;
+// Ceilings for the live pilot. A manifest may only ask for less.
+const LIVE_MAX_CALLS: u64 = 12;
+const LIVE_MAX_PAID: MicroUsd = MicroUsd(5_000_000);
+pub const MOCK_ADAPTER: &str = "mock";
+pub const CLAUDE_ADAPTER: &str = "claude-cli";
 
 // Every struct rejects unknown fields: a misspelled limit must fail loudly
 // instead of silently removing a safety cap.
@@ -21,6 +26,9 @@ pub struct Manifest {
     pub goal: String,
     pub data_classification: DataClassification,
     pub sources: Vec<String>,
+    /// Local frozen copies of sources. Workers read these, never the network.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_snapshots: Vec<SourceSnapshot>,
     pub budget: Budget,
     pub routing: Routing,
     pub tasks: Vec<TaskSpec>,
@@ -31,6 +39,16 @@ pub struct Manifest {
     pub gates: Option<Gates>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence_memory: Option<EvidenceMemory>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceSnapshot {
+    /// Must equal an entry in `sources`.
+    pub source: String,
+    /// UTF-8 text file, relative to the manifest.
+    pub path: String,
+    pub sha256: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +110,9 @@ pub enum UnknownUsage {
 pub struct Routing {
     pub allow_fallback: bool,
     pub adapters: Vec<String>,
+    /// Exact model ID. Required for live runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     pub allow_external_side_effects: bool,
     pub mode: RoutingMode,
     pub replay_recorded_decisions: bool,
@@ -328,8 +349,6 @@ impl Manifest {
         require(!self.goal.trim().is_empty(), "goal is empty".into());
         require(!self.sources.is_empty(), "sources is empty".into());
 
-        // M1 gates: everything that could reach outside this machine is closed.
-        require(self.mode == Mode::DryRun, "mode must be 'dry_run'".into());
         require(
             matches!(
                 self.data_classification,
@@ -338,24 +357,78 @@ impl Manifest {
             "data_classification must be 'public' or 'synthetic'".into(),
         );
         let b = &self.budget;
+        let r = &self.routing;
+        let adapter = match self.mode {
+            Mode::DryRun => {
+                require(
+                    b.max_external_calls == 0,
+                    "budget.max_external_calls must be 0 in a dry run".into(),
+                );
+                require(
+                    b.max_paid.0 == 0,
+                    "budget.max_paid_usd must be 0 in a dry run".into(),
+                );
+                MOCK_ADAPTER
+            }
+            Mode::Live => {
+                require(
+                    (1..=LIVE_MAX_CALLS).contains(&b.max_external_calls),
+                    format!("budget.max_external_calls must be 1-{LIVE_MAX_CALLS} in a live run"),
+                );
+                require(
+                    b.max_paid.0 > 0 && b.max_paid <= LIVE_MAX_PAID,
+                    format!(
+                        "budget.max_paid_usd must be above 0 and at most {} in a live run",
+                        LIVE_MAX_PAID.0 / 1_000_000
+                    ),
+                );
+                require(
+                    b.max_total_tokens > 0,
+                    "budget.max_total_tokens is required in a live run".into(),
+                );
+                require(
+                    r.model
+                        .as_ref()
+                        .is_some_and(|m| m.starts_with("claude-") && valid_id(m)),
+                    "routing.model must be an exact Claude model ID in a live run".into(),
+                );
+                for s in &self.sources {
+                    require(
+                        self.source_snapshots.iter().any(|f| f.source == *s),
+                        format!("source '{s}' needs an entry in source_snapshots"),
+                    );
+                }
+                for t in &self.tasks {
+                    let l = &t.limits;
+                    require(
+                        l.max_external_calls == 1 && l.max_tokens > 0 && l.max_paid.0 > 0,
+                        format!(
+                            "task '{}': a live task needs max_external_calls 1 and token and USD limits",
+                            t.id
+                        ),
+                    );
+                }
+                CLAUDE_ADAPTER
+            }
+        };
+        for f in &self.source_snapshots {
+            require(
+                self.sources.contains(&f.source),
+                format!("snapshot of '{}' is not listed in sources", f.source),
+            );
+        }
         require(
-            b.max_external_calls == 0,
-            "budget.max_external_calls must be 0".into(),
+            (1..=MAX_WORKERS).contains(&b.max_concurrent_workers),
+            format!("budget.max_concurrent_workers must be 1-{MAX_WORKERS}"),
         );
-        require(b.max_paid.0 == 0, "budget.max_paid_usd must be 0".into());
         require(
-            (1..=M1_MAX_WORKERS).contains(&b.max_concurrent_workers),
-            format!("budget.max_concurrent_workers must be 1-{M1_MAX_WORKERS}"),
-        );
-        require(
-            b.max_review_rounds <= M1_MAX_REVIEW_ROUNDS,
-            format!("budget.max_review_rounds must be at most {M1_MAX_REVIEW_ROUNDS}"),
+            b.max_review_rounds <= MAX_REVIEW_ROUNDS,
+            format!("budget.max_review_rounds must be at most {MAX_REVIEW_ROUNDS}"),
         );
         require(
             (1..=86_400).contains(&b.max_runtime_seconds),
             "budget.max_runtime_seconds must be 1-86400".into(),
         );
-        let r = &self.routing;
         require(
             !r.allow_fallback,
             "routing.allow_fallback must be false".into(),
@@ -369,8 +442,8 @@ impl Manifest {
             "routing.replay_recorded_decisions must be true".into(),
         );
         require(
-            r.adapters == ["mock"],
-            "routing.adapters must be [\"mock\"]".into(),
+            r.adapters == [adapter],
+            format!("routing.adapters must be [\"{adapter}\"] in this mode"),
         );
         let a = &self.approval;
         require(

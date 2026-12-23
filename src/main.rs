@@ -3,11 +3,12 @@ use std::process::ExitCode;
 use std::rc::Rc;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use swarm_orchestrator::adapter::MockAdapter;
+use swarm_orchestrator::adapter::{Adapter, MockAdapter};
+use swarm_orchestrator::claude::ClaudeCli;
 use swarm_orchestrator::clock::SystemClock;
 use swarm_orchestrator::event::Resolution;
 use swarm_orchestrator::ledger::{CreateOutcome, Ledger};
-use swarm_orchestrator::manifest::Manifest;
+use swarm_orchestrator::manifest::{Manifest, Mode};
 use swarm_orchestrator::report::{PlanReport, RunReport};
 use swarm_orchestrator::scheduler::{DEFAULT_LEASE_MS, Scheduler, Settled};
 use swarm_orchestrator::state::RunStatus;
@@ -16,7 +17,7 @@ use swarm_orchestrator::{Error, Result};
 /// The run stopped without completing: blocked, failed, cancelled or waiting.
 const EXIT_INCOMPLETE: u8 = 3;
 
-/// Multi-agent run controller (M1: local simulation only)
+/// Multi-agent run controller: local simulation, and a capped read-only live pilot
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
@@ -43,9 +44,18 @@ enum Command {
     /// Start a run, or continue an interrupted one
     Run {
         manifest: PathBuf,
-        /// Required: live runs are not available
-        #[arg(long)]
+        /// Simulate with mock workers
+        #[arg(long, required_unless_present = "live", conflicts_with = "live")]
         dry_run: bool,
+        /// Send the task text and source snapshots to Claude, using your login
+        #[arg(long, requires = "approve")]
+        live: bool,
+        /// Scope hash printed by `swarm plan`. Approves that scope and its limits
+        #[arg(long, value_name = "SCOPE_HASH", requires = "live")]
+        approve: Option<String>,
+        /// Claude Code executable for live runs
+        #[arg(long, default_value = "claude")]
+        claude: PathBuf,
         /// Simulated duration of each task
         #[arg(long, default_value_t = 0)]
         mock_delay_ms: u64,
@@ -110,30 +120,42 @@ fn execute(cli: Cli) -> Result<ExitCode> {
         }
         Command::Run {
             manifest,
-            dry_run,
+            dry_run: _,
+            live,
+            approve,
+            claude,
             mock_delay_ms,
         } => {
-            if !dry_run {
+            let path = manifest;
+            let manifest = read_manifest(&path)?;
+            if live != (manifest.mode == Mode::Live) {
                 return Err(Error::Refused(
-                    "live runs are not available; pass --dry-run to simulate".into(),
+                    "the manifest's mode does not match --dry-run / --live".into(),
                 ));
             }
-            let manifest = read_manifest(&manifest)?;
+            // Check before creating anything, so a stale hash leaves no run behind.
+            if live && approve.as_deref() != Some(manifest.scope_hash()?.as_str()) {
+                return Err(Error::Refused(
+                    "--approve does not match this manifest; review `swarm plan` again".into(),
+                ));
+            }
+            let snapshots = read_snapshots(&path, &manifest)?;
             let clock = Rc::new(SystemClock);
             let mut ledger = Ledger::open(&cli.db, clock.clone())?;
-            if ledger.create_run(&manifest)? == CreateOutcome::Resumed {
+            if ledger.create_run(&manifest, &snapshots)? == CreateOutcome::Resumed {
                 eprintln!("Continuing existing run '{}'", manifest.run_id);
             }
-            let mut adapter = MockAdapter::new(clock, mock_delay_ms);
-            let worker = format!("local-{}", std::process::id());
-            let settled = Scheduler::new(
-                &mut ledger,
-                &mut adapter,
-                &manifest.run_id,
-                &worker,
-                DEFAULT_LEASE_MS,
-            )
-            .run(std::thread::sleep)?;
+            let settled = match (&approve, &manifest.routing.model) {
+                (Some(hash), Some(model)) => {
+                    ledger.approve(&manifest.run_id, hash, "owner")?;
+                    let mut adapter = ClaudeCli::new(&claude, model)?;
+                    drive(&mut ledger, &mut adapter, &manifest.run_id)?
+                }
+                _ => {
+                    let mut adapter = MockAdapter::new(clock, mock_delay_ms);
+                    drive(&mut ledger, &mut adapter, &manifest.run_id)?
+                }
+            };
             print!(
                 "{}",
                 RunReport::new(&ledger, &manifest.run_id)?.status_text()
@@ -184,6 +206,25 @@ fn execute(cli: Cli) -> Result<ExitCode> {
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn drive(ledger: &mut Ledger, adapter: &mut impl Adapter, run_id: &str) -> Result<Settled> {
+    let worker = format!("local-{}", std::process::id());
+    Scheduler::new(ledger, adapter, run_id, &worker, DEFAULT_LEASE_MS).run(std::thread::sleep)
+}
+
+/// Snapshot paths are relative to the manifest.
+fn read_snapshots(manifest_path: &Path, manifest: &Manifest) -> Result<Vec<String>> {
+    let base = manifest_path.parent().unwrap_or(Path::new("."));
+    manifest
+        .source_snapshots
+        .iter()
+        .map(|s| {
+            let path = base.join(&s.path);
+            std::fs::read_to_string(&path)
+                .map_err(|e| Error::Refused(format!("cannot read {}: {e}", path.display())))
+        })
+        .collect()
 }
 
 fn read_manifest(path: &Path) -> Result<Manifest> {

@@ -13,6 +13,11 @@ pub enum Event {
         manifest: Box<Manifest>,
         scope_hash: String,
     },
+    /// The owner allowed this exact scope to make live calls.
+    RunApproved {
+        scope_hash: String,
+        actor: String,
+    },
     TaskReady {
         task: String,
     },
@@ -32,6 +37,9 @@ pub enum Event {
         fence: u64,
         artifact: String,
         usage: Option<Usage>,
+        /// Models the provider says it used.
+        #[serde(default)]
+        models: Vec<String>,
     },
     /// Audit record of a receipt that was not applied.
     ReceiptRejected {

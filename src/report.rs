@@ -4,16 +4,21 @@ use serde::Serialize;
 
 use crate::Result;
 use crate::ledger::Ledger;
-use crate::manifest::{Manifest, Usage};
+use crate::manifest::{Manifest, Mode, Usage};
 use crate::state::{RunState, RunStatus, TaskState};
 use crate::verifier::WorkerOutput;
 
 const SIMULATED: &str =
     "SIMULATED: mock workers only. No source was read and no claim below is a research result.";
+const LIVE: &str = "Written by an AI model. Every quote was found in the stored source text, but whether \
+the source supports the claim was not checked. Review it before relying on it. USD figures are \
+estimates by the Claude CLI, not a bill.";
 
 #[derive(Debug, Serialize)]
 pub struct PlanReport {
     pub run_id: String,
+    pub mode: Mode,
+    pub model: Option<String>,
     pub scope_hash: String,
     pub stages: Vec<Vec<String>>,
     pub concurrent_slots: usize,
@@ -43,6 +48,8 @@ impl PlanReport {
         }
         Ok(Self {
             run_id: manifest.run_id.clone(),
+            mode: manifest.mode,
+            model: manifest.routing.model.clone(),
             scope_hash: manifest.scope_hash()?,
             stages: manifest
                 .stages()
@@ -63,11 +70,25 @@ impl PlanReport {
             self.budget_limit,
             self.planned_usage
         );
+        if self.mode == Mode::Live {
+            let _ = writeln!(
+                out,
+                "Model:  {} (LIVE: sends task text and source snapshots to Anthropic)",
+                self.model.as_deref().unwrap_or("none")
+            );
+        }
         for (i, stage) in self.stages.iter().enumerate() {
             let _ = writeln!(out, "Stage {}: {}", i + 1, stage.join(", "));
         }
         for w in &self.warnings {
             let _ = writeln!(out, "Warning: {w}");
+        }
+        if self.mode == Mode::Live {
+            let _ = writeln!(
+                out,
+                "To approve this scope and budget, run with: --live --approve {}",
+                self.scope_hash
+            );
         }
         out
     }
@@ -104,6 +125,7 @@ pub struct TaskReport {
     pub attempts: u32,
     pub note: Option<String>,
     pub artifact: Option<String>,
+    pub models: Vec<String>,
     pub output: Option<WorkerOutput>,
 }
 
@@ -135,13 +157,14 @@ impl RunReport {
                     None => t.last_error.clone(),
                 },
                 artifact: t.accepted_artifact.clone(),
+                models: t.receipt.as_ref().map_or(Vec::new(), |r| r.models.clone()),
                 output,
             });
         }
         Ok(Self {
             run_id: run_id.into(),
             status: state.status(),
-            simulated: true,
+            simulated: state.manifest.mode == Mode::DryRun,
             goal: state.manifest.goal.clone(),
             scope_hash: state.scope_hash.clone(),
             cancel_reason: state.cancel_reason.clone(),
@@ -158,7 +181,12 @@ impl RunReport {
     }
 
     pub fn status_text(&self) -> String {
-        let mut out = format!("Run {}: {:?} (simulated)\n", self.run_id, self.status);
+        let mut out = format!(
+            "Run {}: {:?} ({})\n",
+            self.run_id,
+            self.status,
+            if self.simulated { "simulated" } else { "live" }
+        );
         if let Some(reason) = &self.cancel_reason {
             let _ = writeln!(out, "Cancelled because: {}", clean(reason));
         }
@@ -187,8 +215,9 @@ impl RunReport {
 
     pub fn markdown(&self) -> String {
         let mut out = format!(
-            "# Run report: {}\n\n> {SIMULATED}\n\n- Status: {:?}\n- Goal: {}\n- Scope hash: `{}`\n",
+            "# Run report: {}\n\n> {}\n\n- Status: {:?}\n- Goal: {}\n- Scope hash: `{}`\n",
             self.run_id,
+            if self.simulated { SIMULATED } else { LIVE },
             self.status,
             clean(&self.goal),
             self.scope_hash
@@ -221,6 +250,9 @@ impl RunReport {
             if let Some(hash) = &t.artifact {
                 let _ = writeln!(out, "- Artifact: `{hash}`");
             }
+            if !t.models.is_empty() {
+                let _ = writeln!(out, "- Models: {}", clean(&t.models.join(", ")));
+            }
             let Some(output) = &t.output else {
                 continue;
             };
@@ -232,6 +264,9 @@ impl RunReport {
                     clean(&claim.text),
                     sources.join("; ")
                 );
+                if let Some(quote) = &claim.quote {
+                    let _ = writeln!(out, "  - Quote: \"{}\"", clean(quote));
+                }
             }
             for l in &output.limitations {
                 let _ = writeln!(out, "- Limitation: {}", clean(l));

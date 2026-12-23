@@ -100,6 +100,12 @@ impl<'a, A: Adapter> Scheduler<'a, A> {
             task: spec.clone(),
             attempt: claim.attempt,
             dependencies: claim.dependencies.clone(),
+            dependency_outputs: claim
+                .dependencies
+                .iter()
+                .map(|(task, hash)| Ok((task.clone(), self.ledger.artifact(hash)?)))
+                .collect::<Result<_>>()?,
+            snapshots: self.ledger.snapshots(&state.manifest)?,
             feedback: state.tasks[&claim.task].last_error.clone(),
         };
         match self.adapter.submit(request, &claim.idempotency_key) {
@@ -152,7 +158,10 @@ impl<'a, A: Adapter> Scheduler<'a, A> {
                 let collected = self.adapter.collect(job.handle);
                 match collected.result {
                     Ok(output) => {
-                        let receipt = WorkerReceipt::new(&job.claim, output, collected.usage);
+                        let receipt = WorkerReceipt {
+                            models: collected.models,
+                            ..WorkerReceipt::new(&job.claim, output, collected.usage)
+                        };
                         self.ledger.submit(&self.run_id, &receipt)?;
                     }
                     Err(reason) => {

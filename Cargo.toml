@@ -2,7 +2,7 @@
 name = "swarm-orchestrator"
 version = "0.1.0"
 edition = "2024"
-description = "Provider-neutral control plane for multi-agent research (M1: local dry-run)"
+description = "Provider-neutral control plane for multi-agent research (local dry-run and capped read-only pilot)"
 publish = false
 
 [lib]
@@ -18,10 +18,13 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+tempfile = "3"
 thiserror = "2"
 
-[dev-dependencies]
-tempfile = "3"
+# Acts as its own fake `claude` process, so it needs its own main.
+[[test]]
+name = "claude_cli"
+harness = false
 
 [lints.rust]
 unsafe_code = "forbid"
