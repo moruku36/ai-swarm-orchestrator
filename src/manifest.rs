@@ -252,6 +252,14 @@ impl Usage {
         }
     }
 
+    pub fn minus(self, o: Self) -> Self {
+        Self {
+            tokens: self.tokens.saturating_sub(o.tokens),
+            external_calls: self.external_calls.saturating_sub(o.external_calls),
+            paid: MicroUsd(self.paid.0.saturating_sub(o.paid.0)),
+        }
+    }
+
     pub fn fits_within(self, limit: Self) -> bool {
         self.tokens <= limit.tokens
             && self.external_calls <= limit.external_calls
@@ -532,7 +540,7 @@ impl Manifest {
     }
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len())
         && id
             .bytes()

@@ -35,6 +35,11 @@ fn main() {
         ("overspend_blocks", overspend),
         ("budget_stop_counts_every_token", budget_stop),
         ("missing_program_costs_nothing", missing_program),
+        ("experiment_stops_at_its_total_cap", experiment_cap),
+        (
+            "experiment_stops_after_repeated_failures",
+            experiment_failures,
+        ),
         ("cancel_kills_the_process_and_holds_usage", cancel),
     ];
     std::thread::scope(|scope| {
@@ -326,6 +331,58 @@ fn budget_stop() {
     );
     let note = r["tasks"][0]["note"].as_str().unwrap();
     assert!(note.contains("USD limit"));
+}
+
+/// Two identical arms of two calls each, costing 0.2 per run.
+fn experiment(lab: &Lab, max_paid: f64) -> (i32, Value) {
+    let spec = json!({
+        "schema_version": "experiment-1", "experiment_id": "x", "question": "q",
+        "arms": [{"name": "a", "manifest": "m.json", "answer_task": "check"},
+                 {"name": "b", "manifest": "m.json", "answer_task": "check"}],
+        "repetitions": 2, "rubric": "r.json",
+        "budget": {"max_external_calls": 16, "max_paid_usd": max_paid, "max_total_tokens": 40000}
+    });
+    let rubric = json!({"title": "t", "items": [
+        {"id": "lead", "topic": "t", "description": "d", "evidence": QUOTE, "terms": [["lead"]]}]});
+    std::fs::write(lab.path("x.json"), spec.to_string()).unwrap();
+    std::fs::write(lab.path("r.json"), rubric.to_string()).unwrap();
+    let plan = lab
+        .swarm(&["experiment", "plan", "x.json"])
+        .output()
+        .unwrap();
+    let plan = String::from_utf8(plan.stdout).unwrap();
+    let hash = plan.split("--approve ").nth(1).unwrap().trim();
+
+    let run = |hash: &str| {
+        let mut c = lab.swarm(&["experiment", "run", "x.json", "--live", "--approve", hash]);
+        c.arg("--claude").arg(std::env::current_exe().unwrap());
+        c.output().unwrap().status.code().unwrap()
+    };
+    assert_eq!(run("0000"), 1);
+    assert!(!lab.path("l.db").exists());
+    let code = run(hash);
+    let out = lab
+        .swarm(&["experiment", "report", "x.json", "--json"])
+        .output()
+        .unwrap();
+    (code, serde_json::from_slice(&out.stdout).unwrap())
+}
+
+fn experiment_cap() {
+    // A run may use 2.0, so with a cap of 2.3 the third cannot start after 0.4.
+    let (code, r) = experiment(&Lab::new("ok", 4), 2.3);
+    assert_eq!((code, r["runs"].as_array().unwrap().len()), (3, 2), "{r}");
+    let (code, r) = experiment(&Lab::new("ok", 4), 3.0);
+    assert_eq!((code, r["runs"].as_array().unwrap().len()), (0, 4), "{r}");
+    assert_eq!(r["arms"][0]["score"]["median"], 1.0);
+    assert_eq!(r["arms"][1]["paid_usd"]["median"], 0.2);
+}
+
+fn experiment_failures() {
+    let (code, r) = experiment(&Lab::new("error", 4), 10.0);
+    assert_eq!((code, r["runs"].as_array().unwrap().len()), (3, 2), "{r}");
+    assert_eq!(r["arms"][0]["completed"], 0);
+    assert_eq!(r["arms"][0]["score"]["median"], 0.0);
 }
 
 fn missing_program() {

@@ -281,8 +281,13 @@ impl RunReport {
 
 /// Worker text is untrusted: keep it on one line and drop control characters,
 /// so it cannot forge report structure or send terminal escape codes.
-fn clean(text: &str) -> String {
+pub(crate) fn clean(text: &str) -> String {
     text.chars()
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect()
+}
+
+/// Also keeps the text inside one Markdown table cell.
+pub(crate) fn clean_cell(text: &str) -> String {
+    clean(text).replace('|', "\\|")
 }

@@ -1,0 +1,142 @@
+{
+  "schema_version": "0.3-proposal",
+  "run_id": "swarm-template",
+  "mode": "live",
+  "goal": "Compare a public paper's stated contribution, experimental controls and limitations",
+  "data_classification": "public",
+  "sources": [
+    "https://arxiv.org/abs/2411.04468v1"
+  ],
+  "budget": {
+    "max_external_calls": 8,
+    "max_paid_usd": 2.0,
+    "max_concurrent_workers": 2,
+    "max_review_rounds": 1,
+    "max_runtime_seconds": 1200,
+    "reservation_policy": "atomic_reservation_and_reconciliation",
+    "unknown_usage": "hold_reservation",
+    "max_total_tokens": 600000
+  },
+  "routing": {
+    "allow_fallback": false,
+    "adapters": [
+      "claude-cli"
+    ],
+    "allow_external_side_effects": false,
+    "mode": "deterministic_baseline_shadow_scoring",
+    "replay_recorded_decisions": true,
+    "model": "claude-sonnet-5-6"
+  },
+  "tasks": [
+    {
+      "id": "scope",
+      "role": "planner",
+      "depends_on": [],
+      "adapter": "claude-cli",
+      "output": "fixed rubric and questions",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.3
+      }
+    },
+    {
+      "id": "method",
+      "role": "researcher",
+      "depends_on": [
+        "scope"
+      ],
+      "adapter": "claude-cli",
+      "output": "method claims and cited source sections",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.3
+      }
+    },
+    {
+      "id": "evaluation",
+      "role": "researcher",
+      "depends_on": [
+        "scope"
+      ],
+      "adapter": "claude-cli",
+      "output": "evaluation claims and cited source sections",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.3
+      }
+    },
+    {
+      "id": "verify",
+      "role": "verifier",
+      "depends_on": [
+        "method",
+        "evaluation"
+      ],
+      "adapter": "claude-cli",
+      "output": "claim-by-claim verdicts and unresolved items",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.7
+      }
+    },
+    {
+      "id": "report",
+      "role": "synthesizer",
+      "depends_on": [
+        "verify"
+      ],
+      "adapter": "claude-cli",
+      "output": "the final report: claims covering (1) the stated contribution, (2) the experimental setup and controls, (3) the main results and what supports them, and (4) the limitations the authors state and important gaps",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.4
+      }
+    }
+  ],
+  "approval": {
+    "live_run": false,
+    "publish": false,
+    "change_permissions": false,
+    "submit": false
+  },
+  "topology": {
+    "requested": "centralized",
+    "task_type": "decomposable_research",
+    "fallback": "solo_if_planner_finds_sequential_dependencies",
+    "max_specialist_slots": 2,
+    "peer_board": "read_model_of_event_ledger",
+    "replan_scope": "unfinished_branches_only",
+    "dynamic_proposals": {
+      "enabled_in_simulation": true,
+      "max_accepted_changes": 2,
+      "authority": "central_scheduler",
+      "replan_scope": "unfinished_branches_only",
+      "requires_expected_graph_and_knowledge_versions": true
+    }
+  },
+  "gates": {
+    "independent_rubric": true,
+    "immutable_source_versions": true,
+    "structured_state": true,
+    "evidence_required": true,
+    "hidden_acceptance_tests": "engineering_runs_only",
+    "require_exact_attempt_rubric_source_dependency_versions": true
+  },
+  "evidence_memory": {
+    "source_of_truth": "versioned_event_ledger",
+    "search": "scoped_redacted_read_model",
+    "approval_from_search": false
+  },
+  "source_snapshots": [
+    {
+      "source": "https://arxiv.org/abs/2411.04468v1",
+      "path": "../../runs/magentic-one/magentic-one-v1.txt",
+      "sha256": "286647e6c61f281b3e62bfd36ac84a5bc73b322c11c4272dadb977bd02fe11c3"
+    }
+  ]
+}

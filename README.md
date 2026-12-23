@@ -92,6 +92,21 @@ swarm run my-run.json --live --approve <scope-hash>  # approves exactly that sco
 - USD figures are estimates from the CLI, not a bill. A single call can pass its limit: in the first live run a 0.30 USD task reached 0.42 USD before the CLI stopped it. Leave headroom.
 - Usage of a killed or crashed call is unknown, so its full reservation stays counted.
 
+## Comparing a team with one worker (M3)
+
+An experiment file lists arms, a rubric, the number of repetitions and a cap on total spend. Arms may differ only in their tasks: goal, sources, model, budget and the final instruction must match.
+
+```sh
+swarm experiment plan experiments/magentic-one/experiment.json
+swarm experiment run experiments/magentic-one/experiment.json --live --approve <hash>
+swarm experiment report experiments/magentic-one/experiment.json  # scores, cost, time
+swarm experiment sheet experiments/magentic-one/experiment.json   # answers without arm names
+```
+
+The approval hash covers the rubric, every arm and both caps, so nothing can change after approval. Failed runs stay in the results. The score only counts rubric facts found by keyword; it does not detect wrong claims, so grade the blinded sheet too. The example needs a local copy of the paper's text that matches the recorded hash.
+
+First result: on one paper with three runs each, the five-task team cost about 8 times as much as one worker, with no clear gain in key facts covered. See the [results and their limits](experiments/magentic-one/RESULTS.md).
+
 Not implemented yet: dynamic team proposals, shadow routing, evidence search and the peer board.
 
 ## Next milestones
@@ -101,7 +116,7 @@ Not implemented yet: dynamic team proposals, shadow routing, evidence search and
 | M0 | Design, contracts, synthetic workload and evaluation plan (this repository) |
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
 | M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport |
-| M3 | Two or three specialized workers, verifier, bounded comparison |
+| M3 | Two or three specialized workers, verifier, bounded comparison (first small comparison done; larger one not started) |
 | M4 | Private dashboard and approval queue; add providers individually |
 
 Start with one public-paper investigation, not automatic production changes or competition submissions. All integration and live execution gates remain closed until separately validated.

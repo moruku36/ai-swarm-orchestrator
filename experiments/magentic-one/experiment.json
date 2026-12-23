@@ -1,0 +1,24 @@
+{
+  "schema_version": "experiment-1",
+  "experiment_id": "m3-magentic-one-pilot",
+  "question": "On one paper, does a five-task team find more of the key facts than one worker, and at what cost?",
+  "arms": [
+    {
+      "name": "solo",
+      "manifest": "solo.json",
+      "answer_task": "report"
+    },
+    {
+      "name": "swarm",
+      "manifest": "swarm.json",
+      "answer_task": "report"
+    }
+  ],
+  "repetitions": 3,
+  "budget": {
+    "max_external_calls": 48,
+    "max_paid_usd": 6,
+    "max_total_tokens": 3600000
+  },
+  "rubric": "rubric.json"
+}
