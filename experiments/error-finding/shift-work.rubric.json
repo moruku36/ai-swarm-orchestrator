@@ -1,0 +1,176 @@
+{
+  "title": "Planted inconsistencies in shift-work.txt",
+  "score_limitations": true,
+  "items": [
+    {
+      "id": "completed",
+      "topic": "number",
+      "description": "要約の完了者は204人だが、本文では210人（108人＋102人）",
+      "evidence": "In total, 204 participants completed the week-12 visit.",
+      "terms": [
+        [
+          "204"
+        ],
+        [
+          "210",
+          "108"
+        ]
+      ]
+    },
+    {
+      "id": "women",
+      "topic": "calculation",
+      "description": "女性177人÷240人は73.8%で、78.3%ではない",
+      "evidence": "177 of the 240 participants were women (78.3%)",
+      "terms": [
+        [
+          "78.3"
+        ],
+        [
+          "73.8",
+          "73.75",
+          "74%",
+          "177"
+        ]
+      ]
+    },
+    {
+      "id": "attendance",
+      "topic": "calculation",
+      "description": "病院別の合計は92人（76.7%）で、97人（80.8%）ではない",
+      "evidence": "Overall, 97 of 120 participants (80.8%) reached this level.",
+      "terms": [
+        [
+          "97",
+          "80.8"
+        ],
+        [
+          "92",
+          "76.7"
+        ]
+      ]
+    },
+    {
+      "id": "sleepiness",
+      "topic": "calculation",
+      "description": "眠気の点数は11.2から8.6で2.6の低下。表の-3.1と合わない",
+      "evidence": "Sleepiness score | Programme | 11.2 | 8.6 | -3.1",
+      "terms": [
+        [
+          "11.2"
+        ],
+        [
+          "8.6"
+        ],
+        [
+          "3.1",
+          "2.6"
+        ]
+      ]
+    },
+    {
+      "id": "near-miss",
+      "topic": "statistics",
+      "description": "信頼区間0.64〜1.05は1を含むのに「有意な減少」としている",
+      "evidence": "a rate ratio of 0.82 (95% CI 0.64 to 1.05). The programme therefore led to a statistically significant reduction",
+      "terms": [
+        [
+          "1.05"
+        ],
+        [
+          "signific"
+        ]
+      ]
+    },
+    {
+      "id": "caffeine",
+      "topic": "statistics",
+      "description": "p=0.03は補正後の基準0.0125を満たさない",
+      "evidence": "(p = 0.03), which met the corrected threshold",
+      "terms": [
+        [
+          "0.03"
+        ],
+        [
+          "0.0125"
+        ]
+      ]
+    },
+    {
+      "id": "masking",
+      "topic": "method",
+      "description": "評価者は割り付けを知らないはずなのに、データ確認では知っていた",
+      "evidence": "the assessors knew which group each participant belonged to",
+      "terms": [
+        [
+          "assessor"
+        ],
+        [
+          "blind",
+          "mask"
+        ],
+        [
+          "knew",
+          "know",
+          "aware",
+          "unblind",
+          "unmask"
+        ]
+      ]
+    },
+    {
+      "id": "last-visit",
+      "topic": "date",
+      "description": "8月29日に割り付けた人の12週後は11月下旬で、10月10日ではない",
+      "evidence": "completed the week-12 visit on 10 October 2022",
+      "terms": [
+        [
+          "october"
+        ],
+        [
+          "august",
+          "six weeks",
+          "6 weeks",
+          "november",
+          "42 days"
+        ]
+      ]
+    },
+    {
+      "id": "per-protocol",
+      "topic": "number",
+      "description": "完了者は108人なのに、完了者に限った解析に112人が入っている",
+      "evidence": "The per-protocol analysis included 112 participants from the programme group",
+      "terms": [
+        [
+          "112"
+        ],
+        [
+          "108",
+          "92",
+          "97"
+        ]
+      ]
+    },
+    {
+      "id": "elm",
+      "topic": "direction",
+      "description": "Elmは出席率が最低なのに「最高」としている",
+      "evidence": "at Elm, the hospital with the highest attendance",
+      "terms": [
+        [
+          "elm"
+        ],
+        [
+          "highest"
+        ],
+        [
+          "lowest",
+          "60.6",
+          "20 of 33",
+          "20/33"
+        ]
+      ]
+    }
+  ]
+}

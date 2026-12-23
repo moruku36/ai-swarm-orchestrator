@@ -1,0 +1,57 @@
+{
+  "schema_version": "experiment-1",
+  "experiment_id": "m3-error-finding",
+  "question": "Does a team find more planted errors than one worker, once the worker may use as many calls as the team?",
+  "arms": [
+    {
+      "name": "solo",
+      "manifest": "solo.json",
+      "answer_task": "report"
+    },
+    {
+      "name": "repeat",
+      "manifest": "repeat.json",
+      "answer_task": "report"
+    },
+    {
+      "name": "team",
+      "manifest": "team.json",
+      "answer_task": "report"
+    }
+  ],
+  "cases": [
+    {
+      "name": "shift-work",
+      "source": {
+        "source": "synthetic:shift-work",
+        "path": "shift-work.txt",
+        "sha256": "bd73656a03ee5d94c2113cd9d540480c63ebbb907f21ae65d8e0fa68d3f524b5"
+      },
+      "rubric": "shift-work.rubric.json"
+    },
+    {
+      "name": "cache-policy",
+      "source": {
+        "source": "synthetic:cache-policy",
+        "path": "cache-policy.txt",
+        "sha256": "2f65991ac5637c6f4644bfb8d22f509bc7242c4f1a356812ee9799833e9bde17"
+      },
+      "rubric": "cache-policy.rubric.json"
+    },
+    {
+      "name": "green-roofs",
+      "source": {
+        "source": "synthetic:green-roofs",
+        "path": "green-roofs.txt",
+        "sha256": "fc0ef9d62dbb7b5b3623416964c4ae20b40faedd9608d618a21a4471383f9042"
+      },
+      "rubric": "green-roofs.rubric.json"
+    }
+  ],
+  "repetitions": 2,
+  "budget": {
+    "max_external_calls": 60,
+    "max_paid_usd": 8,
+    "max_total_tokens": 4000000
+  }
+}

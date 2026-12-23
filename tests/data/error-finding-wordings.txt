@@ -1,0 +1,51 @@
+shift-work | completed | The abstract says 204 participants completed week 12, but section 3.1 gives 108 + 102 = 210.
+shift-work | completed | Number of completers: 204 (abstract) versus 210 (results).
+shift-work | women | 177 of 240 is 73.8%, not 78.3%.
+shift-work | women | The overall share of women (78.3%) is higher than both group shares (75.0% and 72.5%); it should be about 74%.
+shift-work | attendance | Table 2 adds up to 36 + 36 + 20 = 92 (76.7%), not the 97 of 120 (80.8%) stated in the text.
+shift-work | sleepiness | In Table 3 the programme group's sleepiness goes from 11.2 to 8.6, a change of -2.6, but the table states -3.1.
+shift-work | near-miss | The rate ratio's interval (0.64 to 1.05) includes 1, so the reduction in near misses is not statistically significant as claimed.
+shift-work | caffeine | p = 0.03 for caffeine does not meet the Bonferroni threshold of 0.0125, yet the text says it does.
+shift-work | masking | Methods say outcome assessors were blinded, but section 3.5 says they knew the group of each participant.
+shift-work | masking | The assessors are described as masked, while the data-quality section shows they were aware of group assignment.
+shift-work | last-visit | The last participant was randomised on 29 August 2022, so week 12 falls on about 21 November, not 10 October.
+shift-work | last-visit | 10 October is only six weeks after the last randomisation, not 12.
+shift-work | per-protocol | The per-protocol analysis has 112 programme participants, but only 108 completed week 12.
+shift-work | per-protocol | 112 people in the per-protocol set exceeds the 92 who attended at least seven sessions.
+shift-work | elm | The discussion calls Elm the hospital with the highest attendance, but Table 2 shows it had the lowest (60.6%).
+shift-work | - | The difference in sleep of 26 minutes equals 39 minus 13.
+shift-work | - | Retention is 87.5%, which matches 210 of 240.
+shift-work | - | Outcome assessors were blinded to group assignment.
+cache-policy | mean-gain | The abstract claims a gain of 10.4 points, but 57.7 - 49.3 = 8.4.
+cache-policy | requests | The four traces total 7.0 million requests, not 7.6 million.
+cache-policy | requests | 1.2 + 3.0 + 0.8 + 2.0 = 7 million, while the text says 7.6 million.
+cache-policy | metadata | 48 bytes times 50 million objects is 2.4 GB, not 240 MB.
+cache-policy | metadata | The metadata estimate of 240 MB is ten times too small; it should be 2,400 MB.
+cache-policy | replay | Replaying 7.0 million requests at 12,000 per second takes 583 seconds, about 9.7 minutes, not 97.
+cache-policy | runs | Section 3.5 says each configuration was run five times, but Figure 2 refers to ten runs.
+cache-policy | runs | The number of runs is given as 5 in the setup and 10 in the figure description.
+cache-policy | tuning-data | The setup says the 10% used for tuning was excluded from measurements, but section 4.5 says the results include it.
+cache-policy | tuning-data | Results were measured on the complete traces although the tuning portion was supposed to be excluded.
+cache-policy | web-latency | Web p99 latency going from 52 to 39 ms is a 25.0% drop, not 33.3%.
+cache-policy | object-size | Objects above 8 MB bypass the cache, yet a 14 MB object was held in it.
+cache-policy | drive-life | Writing 25% less extends drive lifetime by about 33%, not 25%.
+cache-policy | drive-life | Lifetime scales as 1.80/1.35 = 1.33, so drives last a third longer rather than 25% longer.
+cache-policy | video-latency | The discussion says p99 latency fell on every trace, but for video it rose from 90 to 99 ms.
+cache-policy | - | The reduction in writes from 1.80 TB to 1.35 TB is 25%.
+cache-policy | - | The cache of 24 GB is 12.5% of 192 GB.
+cache-policy | - | Every configuration was run five times with a cold cache.
+green-roofs | bee-total | The abstract reports 2,030 bees, but Table 1 totals 2,300.
+green-roofs | heights | The height groups add up to 15 + 21 + 14 = 50 roofs, not 48.
+green-roofs | anova | With 48 roofs in three groups the error degrees of freedom should be 45, not 47.
+green-roofs | ratio | Meadow roofs had 70.0 bees per roof against 32.0 on sedum, a ratio of about 2.2, not 3.2.
+green-roofs | density | 2,300 bees over 231 visits of 120 square metres is 8.3 per 100 square metres, not 0.83.
+green-roofs | introduced | 44 species minus 33 native ones leaves 11 introduced species, not 13.
+green-roofs | introduced | 33 native plus 13 introduced species makes 46, not 44.
+green-roofs | height-sign | Bee counts are said to fall with height, but the correlation is positive (r = 0.34).
+green-roofs | height-sign | r = 0.34 has the wrong sign for a decrease with height.
+green-roofs | roof-age | The interval -0.5 to 2.1 includes zero, so the effect of roof age is not statistically significant.
+green-roofs | temperature | Surveys were only to be done at 15 °C or above, but one took place at 11 °C.
+green-roofs | fewest | The discussion says mixed roofs had the fewest bees per roof, but sedum roofs did (32.0 against 45.0).
+green-roofs | - | Species numbers per type add up to more than 44 because species overlap.
+green-roofs | - | Mixed roofs had 45.0 bees per roof.
+green-roofs | - | 231 visits were completed after nine cancellations.

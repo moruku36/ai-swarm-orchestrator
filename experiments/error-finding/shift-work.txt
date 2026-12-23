@@ -1,0 +1,82 @@
+A light-timing programme for hospital shift workers: a randomised trial
+
+This is a fictional study. All people, places and data are invented.
+
+Abstract
+
+Rotating shifts shorten sleep. We tested whether a nine-session light-timing programme lengthens sleep in hospital staff who work nights. We randomised 240 staff at three hospitals to the programme or to a sleep-hygiene leaflet. The primary outcome was sleep duration at week 12, measured by wrist actigraphy. In total, 204 participants completed the week-12 visit. Sleep increased by 39 minutes in the programme group and by 13 minutes in the leaflet group, a difference of 26 minutes (95% CI 11 to 41). The programme is a feasible way to lengthen sleep in this population.
+
+1. Introduction
+
+Staff who rotate between day and night shifts sleep less than colleagues with fixed schedules, and they report more sleepiness at work. Bright light in the first half of a night shift, followed by dim light on the way home, can move the body clock later. Earlier programmes relied on fixed light boxes, which staff found hard to use on a busy ward. We therefore designed a programme around portable light visors and individual timing advice.
+
+2. Methods
+
+2.1 Participants. We recruited nurses, porters and laboratory staff at three hospitals, North, Harbor and Elm, who worked at least four night shifts a month. People with a diagnosed sleep disorder or with regular use of sleep medication were not eligible. Recruitment ran from March to August 2022. The last participant was randomised on 29 August 2022.
+
+2.2 Interventions. The programme had nine sessions over 12 weeks: one individual planning session and eight short follow-ups. Each participant received a light visor and a personal timing plan. Delivery took 2.5 staff hours per participant, or 300 hours for the whole programme group. The control group received a printed leaflet on sleep hygiene.
+
+2.3 Randomisation and masking. Participants were assigned 1:1 by computer, in blocks stratified by hospital. Participants could not be masked. Outcome assessors were blinded to group assignment throughout the trial and had no contact with the staff who delivered the sessions.
+
+2.4 Outcomes. The primary outcome was the change in mean sleep duration per 24 hours from baseline to week 12. There were four secondary outcomes: sleepiness score (0 to 24, higher is worse), number of near-miss reports, daily caffeine intake and mood score. Each participant wore the actigraph for seven days at baseline and seven days at week 12.
+
+2.5 Sample size and analysis. We needed 102 participants per group to detect a difference of 20 minutes with 80% power. Allowing for 15% dropout, we aimed for 120 per group. The main analysis used a mixed model with all randomised participants. To account for four secondary outcomes we used a Bonferroni-corrected threshold of p < 0.0125 for each of them. A per-protocol analysis was restricted to participants who completed the week-12 visit and, in the programme group, attended at least seven of the nine sessions.
+
+3. Results
+
+3.1 Recruitment and retention. We screened 412 people. Of these, 172 were not randomised: 96 did not meet the entry criteria, 51 declined and 25 had other reasons. The remaining 240 were randomised, 120 to each group. The week-12 visit was completed by 108 participants in the programme group (90.0%) and 102 in the control group (85.0%), 210 in total (87.5%). The last participant to be randomised completed the week-12 visit on 10 October 2022.
+
+Table 1. Baseline characteristics
+
+Characteristic | Programme (n = 120) | Control (n = 120)
+Hospital North | 42 | 42
+Hospital Harbor | 45 | 45
+Hospital Elm | 33 | 33
+Mean age, years | 38.4 | 39.1
+Women | 90 (75.0%) | 87 (72.5%)
+Night shifts per month | 7.9 | 8.1
+
+The groups were similar at baseline. Overall, 177 of the 240 participants were women (78.3%).
+
+3.2 Attendance. Table 2 shows how many people in the programme group attended at least seven of the nine sessions. Overall, 97 of 120 participants (80.8%) reached this level.
+
+Table 2. Attendance of at least seven sessions, programme group
+
+Hospital | Reached | Group size | Share
+North | 36 | 42 | 85.7%
+Harbor | 36 | 45 | 80.0%
+Elm | 20 | 33 | 60.6%
+
+3.3 Primary and secondary outcomes. Table 3 shows the main results. The programme lengthened sleep by 26 minutes more than the leaflet did (95% CI 11 to 41, p < 0.001).
+
+Table 3. Sleep duration and sleepiness
+
+Outcome | Group | Baseline | Week 12 | Change
+Sleep, minutes | Programme | 352 | 391 | +39
+Sleep, minutes | Control | 355 | 368 | +13
+Sleepiness score | Programme | 11.2 | 8.6 | -3.1
+Sleepiness score | Control | 11.0 | 9.8 | -1.2
+
+The sleepiness score fell by 1.9 points more in the programme group (95% CI 0.9 to 2.9, p < 0.001).
+
+There were 114 near-miss reports in the programme group and 139 in the control group, a rate ratio of 0.82 (95% CI 0.64 to 1.05). The programme therefore led to a statistically significant reduction in near misses.
+
+Daily caffeine intake fell by 38 mg more in the programme group (p = 0.03), which met the corrected threshold for secondary outcomes. Mood scores did not differ between the groups (p = 0.41).
+
+3.4 Further analyses. The per-protocol analysis included 112 participants from the programme group and all 102 control participants who completed the week-12 visit. It gave a difference in sleep of 29 minutes (95% CI 13 to 45), close to the main analysis.
+
+The estimated effect on sleep was 31 minutes at North, 28 minutes at Harbor and 15 minutes at Elm. A test for differences between hospitals was not significant (p = 0.38), and the trial was not designed to detect them.
+
+3.5 Data quality. Actigraphy data were checked in two steps. Software first marked periods when the device was not worn. An assessor then reviewed each marked period by hand. Because the assessors knew which group each participant belonged to, they could compare the marked periods with the personal timing plans. Six recordings were repeated because of device faults.
+
+3.6 Costs. The visors, printed plans and staff time cost 4,680 dollars for the programme group, or 39 dollars per participant.
+
+4. Discussion
+
+The programme lengthened sleep by about 26 minutes more than a leaflet. This is a modest change, but it lasted through week 12 and came at a low cost per person. The estimated effect was smallest at Elm, the hospital with the highest attendance, so attendance alone may not explain how well the programme works.
+
+The trial has limitations. Participants knew their group, which may have influenced the sleepiness score. We followed people for only 12 weeks. The three hospitals are in one region, and staff who joined may have been more motivated than their colleagues. Near-miss reports depend on people's willingness to report.
+
+5. Conclusion
+
+A nine-session light-timing programme with portable visors lengthened sleep in hospital staff who work nights. Longer follow-up in more hospitals is needed.

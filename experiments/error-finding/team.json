@@ -1,0 +1,111 @@
+{
+  "schema_version": "0.3-proposal",
+  "run_id": "team-template",
+  "mode": "live",
+  "goal": "Find the internal inconsistencies in a fictional study report",
+  "data_classification": "synthetic",
+  "sources": [
+    "synthetic:shift-work"
+  ],
+  "budget": {
+    "max_external_calls": 6,
+    "max_paid_usd": 1.6,
+    "max_concurrent_workers": 2,
+    "max_review_rounds": 1,
+    "max_runtime_seconds": 1200,
+    "reservation_policy": "atomic_reservation_and_reconciliation",
+    "unknown_usage": "hold_reservation",
+    "max_total_tokens": 600000
+  },
+  "routing": {
+    "allow_fallback": false,
+    "adapters": [
+      "claude-cli"
+    ],
+    "allow_external_side_effects": false,
+    "mode": "deterministic_baseline_shadow_scoring",
+    "replay_recorded_decisions": true,
+    "model": "claude-sonnet-5-6"
+  },
+  "tasks": [
+    {
+      "id": "numbers",
+      "role": "number checker",
+      "depends_on": [],
+      "adapter": "claude-cli",
+      "output": "a list of the inconsistencies between numbers in the document: recompute every total, percentage, difference, ratio, rate and duration, and compare each number with every other place it appears",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.35
+      }
+    },
+    {
+      "id": "statements",
+      "role": "statement checker",
+      "depends_on": [],
+      "adapter": "claude-cli",
+      "output": "a list of the inconsistencies between statements in the document: compare what the methods promise with what was done, what the text says with what the tables show, and what is called significant with the statistics given",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.35
+      }
+    },
+    {
+      "id": "verify",
+      "role": "verifier",
+      "depends_on": [
+        "numbers",
+        "statements"
+      ],
+      "adapter": "claude-cli",
+      "output": "a verdict on each reported inconsistency, checked against the document: confirmed or not confirmed, with the reason, followed by any inconsistency that both checkers missed",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.35
+      }
+    },
+    {
+      "id": "report",
+      "role": "reviewer",
+      "depends_on": [
+        "verify"
+      ],
+      "adapter": "claude-cli",
+      "output": "a list of every internal inconsistency in the document: each place where two statements or numbers cannot both be right, or where a stated number does not follow from the numbers it is based on. Give each inconsistency its own claim that names the conflicting values or statements and, for a wrong calculation, the value you get. Do not report checks that passed, missing information or general criticism of the study",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.35
+      }
+    }
+  ],
+  "approval": {
+    "live_run": false,
+    "publish": false,
+    "change_permissions": false,
+    "submit": false
+  },
+  "gates": {
+    "independent_rubric": true,
+    "immutable_source_versions": true,
+    "structured_state": true,
+    "evidence_required": true,
+    "hidden_acceptance_tests": "engineering_runs_only",
+    "require_exact_attempt_rubric_source_dependency_versions": true
+  },
+  "evidence_memory": {
+    "source_of_truth": "versioned_event_ledger",
+    "search": "scoped_redacted_read_model",
+    "approval_from_search": false
+  },
+  "source_snapshots": [
+    {
+      "source": "synthetic:shift-work",
+      "path": "shift-work.txt",
+      "sha256": "bd73656a03ee5d94c2113cd9d540480c63ebbb907f21ae65d8e0fa68d3f524b5"
+    }
+  ]
+}

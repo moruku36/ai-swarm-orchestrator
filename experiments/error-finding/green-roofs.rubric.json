@@ -1,0 +1,179 @@
+{
+  "title": "Planted inconsistencies in green-roofs.txt",
+  "score_limitations": true,
+  "items": [
+    {
+      "id": "bee-total",
+      "topic": "number",
+      "description": "要約では2,030匹だが、表では2,300匹",
+      "evidence": "We recorded 2,030 wild bees",
+      "terms": [
+        [
+          "2,030",
+          "2030"
+        ],
+        [
+          "2,300",
+          "2300"
+        ]
+      ]
+    },
+    {
+      "id": "heights",
+      "topic": "calculation",
+      "description": "高さ別の合計は50棟で、48棟と合わない",
+      "evidence": "15 roofs were below 10 m, 21 were between 10 m and 30 m, and 14 were above 30 m",
+      "terms": [
+        [
+          "50"
+        ],
+        [
+          "48"
+        ],
+        [
+          "height",
+          "below 10",
+          "21"
+        ]
+      ]
+    },
+    {
+      "id": "anova",
+      "topic": "statistics",
+      "description": "3群48棟の自由度は(2, 45)で、(2, 47)ではない",
+      "evidence": "(F(2, 47) = 9.6, p < 0.001)",
+      "terms": [
+        [
+          "47"
+        ],
+        [
+          "45"
+        ]
+      ]
+    },
+    {
+      "id": "ratio",
+      "topic": "calculation",
+      "description": "70.0÷32.0は約2.2倍で、3.2倍ではない",
+      "evidence": "Meadow roofs had 3.2 times as many bees per roof as sedum roofs.",
+      "terms": [
+        [
+          "3.2"
+        ],
+        [
+          "2.2",
+          "2.19",
+          "2.18"
+        ]
+      ]
+    },
+    {
+      "id": "density",
+      "topic": "calculation",
+      "description": "2,300匹÷(231回×120平方メートル)は100平方メートルあたり約8.3匹で、0.83ではない",
+      "evidence": "a density of 0.83 bees per 100 square metres",
+      "terms": [
+        [
+          "0.83"
+        ],
+        [
+          "8.3",
+          "8.29",
+          "27,720",
+          "27720",
+          "ten times",
+          "tenfold",
+          "factor of 10",
+          "factor of ten"
+        ]
+      ]
+    },
+    {
+      "id": "introduced",
+      "topic": "calculation",
+      "description": "44種から在来33種を引くと11種で、13種ではない",
+      "evidence": "The other 13 species were introduced.",
+      "terms": [
+        [
+          "13"
+        ],
+        [
+          "11",
+          "46"
+        ],
+        [
+          "species"
+        ]
+      ]
+    },
+    {
+      "id": "height-sign",
+      "topic": "direction",
+      "description": "高いほど減るなら相関は負のはずだが、正の値になっている",
+      "evidence": "Bee counts fell as building height increased (r = 0.34, p = 0.02).",
+      "terms": [
+        [
+          "0.34"
+        ],
+        [
+          "positive",
+          "negative",
+          "sign"
+        ]
+      ]
+    },
+    {
+      "id": "roof-age",
+      "topic": "statistics",
+      "description": "信頼区間-0.5〜2.1は0を含むのに「有意」としている",
+      "evidence": "(95% CI -0.5 to 2.1), a statistically significant effect",
+      "terms": [
+        [
+          "2.1"
+        ],
+        [
+          "signific"
+        ]
+      ]
+    },
+    {
+      "id": "temperature",
+      "topic": "method",
+      "description": "15℃以上でのみ調査したはずなのに、11℃の調査がある",
+      "evidence": "The coolest survey was carried out in April at 11 °C",
+      "terms": [
+        [
+          "11"
+        ],
+        [
+          "15"
+        ],
+        [
+          "°",
+          "temperature",
+          "degree"
+        ]
+      ]
+    },
+    {
+      "id": "fewest",
+      "topic": "direction",
+      "description": "1棟あたりが最少なのはsedum（32.0）で、mixed（45.0）ではない",
+      "evidence": "Mixed roofs, which had the fewest bees per roof of the three types",
+      "terms": [
+        [
+          "mixed"
+        ],
+        [
+          "sedum"
+        ],
+        [
+          "fewest",
+          "lowest",
+          "fewer",
+          "least"
+        ]
+      ]
+    }
+  ]
+}

@@ -199,3 +199,147 @@ fn live_flag_must_match_the_arms() {
     assert_eq!(swarm(dir.path(), &args).status.code(), Some(1));
     assert!(!dir.path().join("e.db").exists());
 }
+
+/// Adds two cases with one-item rubrics that replace the arms' own source.
+fn with_cases(change: impl Fn(&mut Value)) -> tempfile::TempDir {
+    let case = |name: &str, text: &str| {
+        json!({"name": name, "rubric": format!("{name}.rubric.json"),
+               "source": {"source": format!("doc:{name}"), "path": format!("{name}.txt"),
+                          "sha256": sha256_hex(text.as_bytes())}})
+    };
+    let texts = [
+        ("one", "Alpha is 1. Alpha is 2."),
+        ("two", "Beta is 3. Beta is 4."),
+    ];
+    let dir = setup(|spec, _, _| {
+        spec.as_object_mut().unwrap().remove("rubric");
+        spec["cases"] = texts.iter().map(|(n, t)| case(n, t)).collect();
+        change(spec);
+    });
+    for (name, text) in texts {
+        let word = text.split(' ').next().unwrap();
+        let rubric = json!({"title": "t", "items": [
+            {"id": word, "topic": "x", "description": "d", "evidence": word, "terms": [[word]]}]});
+        std::fs::write(dir.path().join(format!("{name}.txt")), text).unwrap();
+        std::fs::write(
+            dir.path().join(format!("{name}.rubric.json")),
+            rubric.to_string(),
+        )
+        .unwrap();
+    }
+    dir
+}
+
+#[test]
+fn cases_replace_the_source_and_are_reported_separately() {
+    let dir = with_cases(|_| {});
+    let experiment = Experiment::load(&dir.path().join("e.json")).unwrap();
+    let runs = experiment.runs();
+    let ids: Vec<_> = runs.iter().map(|r| r.manifest.run_id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "e-one-solo-1",
+            "e-one-team-1",
+            "e-two-team-1",
+            "e-two-solo-1",
+            "e-one-team-2",
+            "e-one-solo-2",
+            "e-two-solo-2",
+            "e-two-team-2"
+        ]
+    );
+    assert_eq!(runs[2].manifest.sources, ["doc:two"]);
+    assert_eq!(runs[2].snapshots, ["Beta is 3. Beta is 4."]);
+
+    let out = swarm(dir.path(), &["run", "e.json", "--dry-run"]);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.code(), Some(0), "{text}");
+    assert!(text.contains("## Cases") && text.contains("| two Beta |"));
+    let report = swarm(dir.path(), &["report", "e.json", "--json"]);
+    let report: Value = serde_json::from_slice(&report.stdout).unwrap();
+    assert_eq!(report["runs"][2]["case"], "two");
+    assert_eq!(
+        report["runs"][2]["unmatched"],
+        report["runs"][2]["claims"].as_u64().unwrap()
+            - report["runs"][2]["score"].as_u64().unwrap()
+    );
+    let sheet = String::from_utf8(swarm(dir.path(), &["sheet", "e.json"]).stdout).unwrap();
+    let (first, second) = sheet.split_once("## Answer 5 (two)").unwrap();
+    assert!(first.contains("] Alpha") && !first.contains("] Beta"));
+    assert!(second.contains("] Beta") && !second.contains("] Alpha"));
+}
+
+#[test]
+fn bad_cases_are_refused_before_anything_runs() {
+    type Change = fn(&mut Value);
+    let cases: &[(Change, &str)] = &[
+        (|s| s["rubric"] = json!("rubric.json"), "either"),
+        (|s| s["cases"] = json!([]), "either"),
+        (
+            |s| s["cases"][1]["source"]["sha256"] = json!("0".repeat(64)),
+            "does not match its sha256",
+        ),
+        (
+            |s| s["cases"][1]["rubric"] = json!("rubric.json"),
+            "rubric length differs",
+        ),
+        (
+            |s| s["cases"][1]["name"] = json!("one"),
+            "duplicate case name",
+        ),
+        (|s| s["cases"][1]["name"] = json!("a b"), "not valid"),
+        (
+            |s| s["cases"][1]["rubric"] = json!("one.rubric.json"),
+            "evidence is not in the source",
+        ),
+    ];
+    for (change, message) in cases {
+        let dir = with_cases(change);
+        let error = match Experiment::load(&dir.path().join("e.json")) {
+            Ok(_) => panic!("accepted: {message}"),
+            Err(e) => e.to_string(),
+        };
+        assert!(error.contains(message), "{message}: {error}");
+    }
+}
+
+#[test]
+fn limitations_count_only_if_the_rubric_says_so() {
+    let answer: WorkerOutput =
+        serde_json::from_value(json!({"claims": [], "limitations": ["five agents"]})).unwrap();
+    let mut value = rubric();
+    let score_of = |v: &Value| score(&serde_json::from_value(v.clone()).unwrap(), &answer).len();
+    assert_eq!(score_of(&value), 0);
+    value["score_limitations"] = json!(true);
+    assert_eq!(score_of(&value), 1);
+}
+
+/// The planted errors, each worded as a worker might. Every wording must meet
+/// its own item and no other.
+#[test]
+fn error_finding_rubrics_tell_the_planted_errors_apart() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("experiments/error-finding");
+    let runs = Experiment::load(&dir.join("experiment.json"))
+        .unwrap()
+        .runs()
+        .len();
+    assert_eq!(runs, 18);
+    let mut seen = std::collections::BTreeSet::new();
+    for line in include_str!("data/error-finding-wordings.txt").lines() {
+        let [case, id, text] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else {
+            panic!("{line}");
+        };
+        let file = std::fs::read_to_string(dir.join(format!("{case}.rubric.json"))).unwrap();
+        let rubric: Rubric = serde_json::from_str(&file).unwrap();
+        let answer: WorkerOutput =
+            serde_json::from_value(json!({"claims": [{"text": text, "sources": []}]})).unwrap();
+        let met: Vec<_> = score(&rubric, &answer).into_iter().collect();
+        let expected: &[&str] = if id == "-" { &[] } else { &[id] };
+        assert_eq!(met, expected, "{line}");
+        if id != "-" {
+            seen.insert(format!("{case} {id}"));
+        }
+    }
+    assert_eq!(seen.len(), 30);
+}

@@ -1,0 +1,183 @@
+{
+  "title": "Planted inconsistencies in cache-policy.txt",
+  "score_limitations": true,
+  "items": [
+    {
+      "id": "mean-gain",
+      "topic": "number",
+      "description": "平均ヒット率の改善は8.4ポイント（49.3→57.7%）で、10.4ではない",
+      "evidence": "raises the request-weighted mean hit rate by 10.4 points",
+      "terms": [
+        [
+          "10.4"
+        ],
+        [
+          "8.4",
+          "49.3",
+          "57.7"
+        ]
+      ]
+    },
+    {
+      "id": "requests",
+      "topic": "calculation",
+      "description": "4つの合計は700万件で、760万件ではない",
+      "evidence": "Together they contain 7.6 million requests.",
+      "terms": [
+        [
+          "7.6"
+        ],
+        [
+          "7.0",
+          "7 million",
+          "7,000,000"
+        ]
+      ]
+    },
+    {
+      "id": "metadata",
+      "topic": "calculation",
+      "description": "48バイト×5,000万個は2.4GBで、240MBではない",
+      "evidence": "this adds up to 240 MB of metadata",
+      "terms": [
+        [
+          "240 mb",
+          "240mb"
+        ],
+        [
+          "2.4",
+          "2,400",
+          "2400"
+        ]
+      ]
+    },
+    {
+      "id": "replay",
+      "topic": "calculation",
+      "description": "700万件÷毎秒12,000件は約10分で、97分ではない",
+      "evidence": "replaying all four traces once takes about 97 minutes",
+      "terms": [
+        [
+          "97"
+        ],
+        [
+          "12,000",
+          "12000",
+          "9.7",
+          "583",
+          "633",
+          "10.6",
+          "10 min",
+          "ten min"
+        ]
+      ]
+    },
+    {
+      "id": "runs",
+      "topic": "method",
+      "description": "測定は5回のはずなのに、図では10回としている",
+      "evidence": "Its error bars show the standard deviation over the ten runs of each configuration.",
+      "terms": [
+        [
+          "run"
+        ],
+        [
+          "five",
+          "5 "
+        ],
+        [
+          "ten ",
+          "10 "
+        ]
+      ]
+    },
+    {
+      "id": "tuning-data",
+      "topic": "method",
+      "description": "調整に使った部分は除外したはずなのに、結果には含めている",
+      "evidence": "measured on the complete traces, including the part used to tune the threshold",
+      "terms": [
+        [
+          "tun"
+        ],
+        [
+          "exclu"
+        ],
+        [
+          "includ",
+          "complete trace",
+          "full trace"
+        ]
+      ]
+    },
+    {
+      "id": "web-latency",
+      "topic": "calculation",
+      "description": "52→39ミリ秒は25.0%の低下で、33.3%ではない",
+      "evidence": "web | 52 | 39 | -33.3%",
+      "terms": [
+        [
+          "33.3"
+        ],
+        [
+          "25"
+        ]
+      ]
+    },
+    {
+      "id": "object-size",
+      "topic": "method",
+      "description": "8MB超は保存しないはずなのに、14MBの保存例がある",
+      "evidence": "the largest object that Larkspur held in the cache was 14 MB",
+      "terms": [
+        [
+          "14 mb",
+          "14mb",
+          "14-mb"
+        ],
+        [
+          "8 mb",
+          "8mb",
+          "8-mb"
+        ]
+      ]
+    },
+    {
+      "id": "drive-life",
+      "topic": "calculation",
+      "description": "書き込みが25%減れば寿命は約33%延びる。25%ではない",
+      "evidence": "the drives will therefore last 25% longer",
+      "terms": [
+        [
+          "25%"
+        ],
+        [
+          "33",
+          "1.33",
+          "third",
+          "4/3"
+        ]
+      ]
+    },
+    {
+      "id": "video-latency",
+      "topic": "direction",
+      "description": "videoでは遅延が10%増えたのに「すべてで低下」としている",
+      "evidence": "it lowered p99 latency on every one of them",
+      "terms": [
+        [
+          "video"
+        ],
+        [
+          "latency"
+        ],
+        [
+          "every",
+          "all four",
+          "all trace",
+          "each"
+        ]
+      ]
+    }
+  ]
+}

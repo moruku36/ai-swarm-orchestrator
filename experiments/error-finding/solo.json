@@ -1,0 +1,70 @@
+{
+  "schema_version": "0.3-proposal",
+  "run_id": "solo-template",
+  "mode": "live",
+  "goal": "Find the internal inconsistencies in a fictional study report",
+  "data_classification": "synthetic",
+  "sources": [
+    "synthetic:shift-work"
+  ],
+  "budget": {
+    "max_external_calls": 6,
+    "max_paid_usd": 1.6,
+    "max_concurrent_workers": 2,
+    "max_review_rounds": 1,
+    "max_runtime_seconds": 1200,
+    "reservation_policy": "atomic_reservation_and_reconciliation",
+    "unknown_usage": "hold_reservation",
+    "max_total_tokens": 600000
+  },
+  "routing": {
+    "allow_fallback": false,
+    "adapters": [
+      "claude-cli"
+    ],
+    "allow_external_side_effects": false,
+    "mode": "deterministic_baseline_shadow_scoring",
+    "replay_recorded_decisions": true,
+    "model": "claude-sonnet-5-6"
+  },
+  "tasks": [
+    {
+      "id": "report",
+      "role": "reviewer",
+      "depends_on": [],
+      "adapter": "claude-cli",
+      "output": "a list of every internal inconsistency in the document: each place where two statements or numbers cannot both be right, or where a stated number does not follow from the numbers it is based on. Give each inconsistency its own claim that names the conflicting values or statements and, for a wrong calculation, the value you get. Do not report checks that passed, missing information or general criticism of the study",
+      "limits": {
+        "max_tokens": 120000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.35
+      }
+    }
+  ],
+  "approval": {
+    "live_run": false,
+    "publish": false,
+    "change_permissions": false,
+    "submit": false
+  },
+  "gates": {
+    "independent_rubric": true,
+    "immutable_source_versions": true,
+    "structured_state": true,
+    "evidence_required": true,
+    "hidden_acceptance_tests": "engineering_runs_only",
+    "require_exact_attempt_rubric_source_dependency_versions": true
+  },
+  "evidence_memory": {
+    "source_of_truth": "versioned_event_ledger",
+    "search": "scoped_redacted_read_model",
+    "approval_from_search": false
+  },
+  "source_snapshots": [
+    {
+      "source": "synthetic:shift-work",
+      "path": "shift-work.txt",
+      "sha256": "bd73656a03ee5d94c2113cd9d540480c63ebbb907f21ae65d8e0fa68d3f524b5"
+    }
+  ]
+}

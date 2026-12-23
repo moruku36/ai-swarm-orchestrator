@@ -1,6 +1,7 @@
 //! Compares ways of organising the same work, for example one worker against a
 //! team. Arms must match in everything except their tasks, the total spend is
-//! capped, and answers are scored against a rubric fixed before any run.
+//! capped, and answers are scored against a rubric fixed before any run. With
+//! `cases`, every arm repeats the same work on several documents.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -9,7 +10,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::ledger::Ledger;
-use crate::manifest::{Manifest, MicroUsd, Mode, Usage, valid_id};
+use crate::manifest::{Manifest, MicroUsd, Mode, SourceSnapshot, Usage, valid_id};
 use crate::report::{clean, clean_cell};
 use crate::state::RunStatus;
 use crate::verifier::{WorkerOutput, normalize};
@@ -33,6 +34,20 @@ pub struct Spec {
     pub repetitions: u32,
     /// Cap over all runs together.
     pub budget: ExperimentBudget,
+    /// Rubric file, relative to this one. Absent if `cases` is used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rubric: Option<String>,
+    /// Documents that replace the arms' own source, one at a time.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cases: Vec<CaseSpec>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaseSpec {
+    pub name: String,
+    /// Snapshot path is relative to this file.
+    pub source: SourceSnapshot,
     /// Rubric file, relative to this one.
     pub rubric: String,
 }
@@ -70,6 +85,9 @@ impl ExperimentBudget {
 #[serde(deny_unknown_fields)]
 pub struct Rubric {
     pub title: String,
+    /// Also look in the answer's limitations, not only in its claims.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub score_limitations: bool,
     pub items: Vec<RubricItem>,
 }
 
@@ -88,10 +106,34 @@ pub struct RubricItem {
 
 pub struct Experiment {
     pub spec: Spec,
-    pub rubric: Rubric,
-    /// Covers the spec, every arm's scope and the rubric.
+    /// Covers the spec, every arm's scope on every case, and the rubrics.
     pub hash: String,
     arms: Vec<Arm>,
+    /// Never empty: without `cases` there is one unnamed case.
+    cases: Vec<Case>,
+}
+
+struct Case {
+    /// Empty if the experiment has no `cases`.
+    name: String,
+    rubric: Rubric,
+    /// Replaces the arms' source. None: the arms keep their own.
+    source: Option<(SourceSnapshot, Vec<String>)>,
+}
+
+impl Case {
+    fn apply(&self, template: &Manifest) -> Manifest {
+        let mut manifest = template.clone();
+        if let Some((snapshot, _)) = &self.source {
+            manifest.sources = vec![snapshot.source.clone()];
+            manifest.source_snapshots = vec![snapshot.clone()];
+        }
+        manifest
+    }
+
+    fn texts<'a>(&'a self, arm: &'a Arm) -> &'a [String] {
+        self.source.as_ref().map_or(&arm.snapshots, |s| &s.1)
+    }
 }
 
 struct Arm {
@@ -103,10 +145,13 @@ struct Arm {
 
 pub struct PlannedRun<'a> {
     pub arm: &'a str,
+    /// Empty if the experiment has no `cases`.
+    pub case: &'a str,
     pub repetition: u32,
     pub manifest: Manifest,
     pub snapshots: &'a [String],
     answer_task: &'a str,
+    rubric: &'a Rubric,
 }
 
 /// Snapshot paths are relative to the manifest.
@@ -133,8 +178,31 @@ impl Experiment {
     pub fn load(path: &Path) -> Result<Self> {
         let parse = |e: serde_json::Error| Error::InvalidManifest(vec![e.to_string()]);
         let spec: Spec = serde_json::from_str(&read(path)?).map_err(parse)?;
-        let rubric: Rubric =
-            serde_json::from_str(&read(&sibling(path, &spec.rubric))?).map_err(parse)?;
+        let rubric = |file: &str| -> Result<Rubric> {
+            serde_json::from_str(&read(&sibling(path, file))?).map_err(parse)
+        };
+        let mut cases = Vec::new();
+        for case in &spec.cases {
+            let text = read(&sibling(path, &case.source.path))?;
+            cases.push(Case {
+                name: case.name.clone(),
+                rubric: rubric(&case.rubric)?,
+                source: Some((case.source.clone(), vec![text])),
+            });
+        }
+        match &spec.rubric {
+            Some(file) if cases.is_empty() => cases.push(Case {
+                name: String::new(),
+                rubric: rubric(file)?,
+                source: None,
+            }),
+            None if !cases.is_empty() => {}
+            _ => {
+                return Err(Error::InvalidManifest(vec![
+                    "give either 'rubric' or 'cases'".into(),
+                ]));
+            }
+        }
         let mut arms = Vec::new();
         for arm in &spec.arms {
             let (template, snapshots) = load_manifest(&sibling(path, &arm.manifest))?;
@@ -145,16 +213,21 @@ impl Experiment {
                 snapshots,
             });
         }
-        let scopes = arms
+        let scopes = cases
             .iter()
-            .map(|a| a.template.scope_hash())
+            .flat_map(|c| arms.iter().map(|a| c.apply(&a.template).scope_hash()))
             .collect::<Result<Vec<_>>>()?;
-        let hash = sha256_hex(serde_json::to_string(&(&spec, scopes, &rubric))?.as_bytes());
+        let covered = if spec.cases.is_empty() {
+            serde_json::to_string(&(&spec, scopes, &cases[0].rubric))?
+        } else {
+            let rubrics: Vec<_> = cases.iter().map(|c| &c.rubric).collect();
+            serde_json::to_string(&(&spec, scopes, rubrics))?
+        };
         let experiment = Self {
+            hash: sha256_hex(covered.as_bytes()),
             spec,
-            rubric,
-            hash,
             arms,
+            cases,
         };
         experiment.validate()?;
         Ok(experiment)
@@ -228,32 +301,41 @@ impl Experiment {
                 format!("arm '{name}': the answer task asks for a different output"),
             );
         }
-        require(!self.rubric.items.is_empty(), "rubric has no items".into());
-        let ids: BTreeSet<_> = self.rubric.items.iter().map(|i| &i.id).collect();
+        let names: BTreeSet<_> = self.cases.iter().map(|c| &c.name).collect();
         require(
-            ids.len() == self.rubric.items.len(),
-            "duplicate rubric item id".into(),
+            names.len() == self.cases.len(),
+            "duplicate case name".into(),
         );
-        for item in &self.rubric.items {
+        // Listing the runs of an absurd repetition count would exhaust memory.
+        let listed = s.repetitions <= MAX_REPETITIONS;
+        for run in if listed { self.runs() } else { Vec::new() } {
+            let id = &run.manifest.run_id;
+            require(valid_id(id), format!("run id '{id}' is not valid"));
+        }
+        for case in &self.cases {
+            // Otherwise a score would mean something else in each case.
             require(
-                !item.terms.is_empty()
-                    && item
-                        .terms
-                        .iter()
-                        .all(|g| !g.is_empty() && g.iter().all(|t| !fold(t).trim().is_empty())),
-                format!("rubric '{}': every term group needs a term", item.id),
+                case.rubric.items.len() == self.cases[0].rubric.items.len(),
+                format!("case '{}': rubric length differs", case.name),
             );
-            // Every expected fact must come from the source the arms are given.
-            let evidence = normalize(&item.evidence);
-            require(
-                !evidence.is_empty()
-                    && self
-                        .arms
+            // Found now, not after the earlier cases have been paid for.
+            if let Some((snapshot, texts)) = &case.source {
+                require(
+                    texts
                         .iter()
-                        .flat_map(|a| &a.snapshots)
-                        .any(|text| normalize(text).contains(&evidence)),
-                format!("rubric '{}': evidence is not in the source", item.id),
-            );
+                        .all(|t| sha256_hex(t.as_bytes()) == snapshot.sha256),
+                    format!("case '{}': source does not match its sha256", case.name),
+                );
+            }
+            let texts: Vec<_> = self
+                .arms
+                .iter()
+                .flat_map(|a| case.texts(a))
+                .map(|t| normalize(t))
+                .collect();
+            for problem in rubric_problems(&case.rubric, &texts) {
+                require(false, problem);
+            }
         }
         if problems.is_empty() {
             Ok(())
@@ -270,25 +352,31 @@ impl Experiment {
         self.arms[0].template.routing.model.as_deref()
     }
 
-    /// Every run in execution order. Arms alternate, and the order flips each
+    /// Every run in execution order. The arm order rotates with each case and
     /// repetition, so drift over time does not favour one arm.
     pub fn runs(&self) -> Vec<PlannedRun<'_>> {
         let mut runs = Vec::new();
         for repetition in 1..=self.spec.repetitions {
-            let mut arms: Vec<&Arm> = self.arms.iter().collect();
-            if repetition % 2 == 0 {
-                arms.reverse();
-            }
-            for arm in arms {
-                let mut manifest = arm.template.clone();
-                manifest.run_id = format!("{}-{}-{repetition}", self.spec.experiment_id, arm.name);
-                runs.push(PlannedRun {
-                    arm: &arm.name,
-                    repetition,
-                    manifest,
-                    snapshots: &arm.snapshots,
-                    answer_task: &arm.answer_task,
-                });
+            for (index, case) in self.cases.iter().enumerate() {
+                let mut arms: Vec<&Arm> = self.arms.iter().collect();
+                let shift = (repetition as usize - 1 + index) % arms.len().max(1);
+                arms.rotate_left(shift);
+                for arm in arms {
+                    let mut manifest = case.apply(&arm.template);
+                    let parts = [&self.spec.experiment_id, &case.name, &arm.name];
+                    let parts: Vec<_> = parts.into_iter().filter(|p| !p.is_empty()).collect();
+                    manifest.run_id = parts.iter().map(|p| format!("{p}-")).collect::<String>()
+                        + &repetition.to_string();
+                    runs.push(PlannedRun {
+                        arm: &arm.name,
+                        case: &case.name,
+                        repetition,
+                        manifest,
+                        snapshots: case.texts(arm),
+                        answer_task: &arm.answer_task,
+                        rubric: &case.rubric,
+                    });
+                }
             }
         }
         runs
@@ -327,11 +415,12 @@ impl Experiment {
         let runs = self.runs();
         let per_run = self.arms[0].template.budget.limit();
         let mut out = format!(
-            "Experiment: {}\nQuestion:   {}\nHash:       {}\nRubric:     {} items\nTotal cap:  {}\nPer run:    {}\n",
+            "Experiment: {}\nQuestion:   {}\nHash:       {}\nRubric:     {} items per case\nRuns:       {}\nTotal cap:  {}\nPer run:    {}\n",
             self.spec.experiment_id,
             clean(&self.spec.question),
             self.hash,
-            self.rubric.items.len(),
+            self.cases[0].rubric.items.len(),
+            runs.len(),
             self.spec.budget.limit(),
             per_run
         );
@@ -346,7 +435,7 @@ impl Experiment {
         }
         let order: Vec<_> = runs
             .iter()
-            .map(|r| format!("{}{}", r.arm, r.repetition))
+            .map(|r| label(r.case, r.arm, r.repetition))
             .collect();
         let _ = writeln!(out, "Order:      {}", order.join(", "));
         if self.mode() == Mode::Live {
@@ -362,22 +451,78 @@ impl Experiment {
     }
 }
 
-/// Rubric items met by an answer. Only claim text counts: a quote is the
-/// source's words, not something the worker said.
+fn rubric_problems(rubric: &Rubric, texts: &[String]) -> Vec<String> {
+    let mut problems = Vec::new();
+    if rubric.items.is_empty() {
+        problems.push("rubric has no items".into());
+    }
+    let ids: BTreeSet<_> = rubric.items.iter().map(|i| &i.id).collect();
+    if ids.len() != rubric.items.len() {
+        problems.push("duplicate rubric item id".into());
+    }
+    for item in &rubric.items {
+        let usable =
+            |group: &Vec<String>| !group.is_empty() && group.iter().all(|t| !fold(t).is_empty());
+        if item.terms.is_empty() || !item.terms.iter().all(usable) {
+            problems.push(format!(
+                "rubric '{}': every term group needs a term",
+                item.id
+            ));
+        }
+        // Every expected fact must come from the source the arms are given.
+        let evidence = normalize(&item.evidence);
+        if evidence.is_empty() || !texts.iter().any(|t| t.contains(&evidence)) {
+            problems.push(format!(
+                "rubric '{}': evidence is not in the source",
+                item.id
+            ));
+        }
+    }
+    problems
+}
+
+fn label(case: &str, arm: &str, repetition: u32) -> String {
+    let gap = if case.is_empty() { "" } else { "/" };
+    format!("{case}{gap}{arm}{repetition}")
+}
+
+fn meets(item: &RubricItem, folded: &str) -> bool {
+    item.terms
+        .iter()
+        .all(|group| group.iter().any(|term| folded.contains(&fold(term))))
+}
+
+/// Rubric items met by an answer. Quotes never count: they are the source's
+/// words, not something the worker said.
 pub fn score<'a>(rubric: &'a Rubric, answer: &WorkerOutput) -> BTreeSet<&'a str> {
-    let claims: Vec<String> = answer.claims.iter().map(|c| fold(&c.text)).collect();
+    let limitations = answer
+        .limitations
+        .iter()
+        .filter(|_| rubric.score_limitations);
+    let texts: Vec<String> = answer
+        .claims
+        .iter()
+        .map(|c| &c.text)
+        .chain(limitations)
+        .map(|t| fold(t))
+        .collect();
     rubric
         .items
         .iter()
-        .filter(|item| {
-            claims.iter().any(|claim| {
-                item.terms
-                    .iter()
-                    .all(|group| group.iter().any(|term| claim.contains(&fold(term))))
-            })
-        })
+        .filter(|item| texts.iter().any(|t| meets(item, t)))
         .map(|item| item.id.as_str())
         .collect()
+}
+
+/// Claims that meet no rubric item. Where every claim should report a rubric
+/// item, these are possible false alarms, for a human to judge.
+fn unmatched(rubric: &Rubric, answer: &WorkerOutput) -> usize {
+    answer
+        .claims
+        .iter()
+        .map(|c| fold(&c.text))
+        .filter(|text| !rubric.items.iter().any(|item| meets(item, text)))
+        .count()
 }
 
 fn fold(text: &str) -> String {
@@ -405,12 +550,15 @@ pub struct Comparison {
 #[derive(Debug, Serialize)]
 pub struct RunResult {
     pub run_id: String,
+    pub case: String,
     pub arm: String,
     pub repetition: u32,
     pub status: RunStatus,
     /// Zero if the run produced no accepted answer.
     pub score: usize,
     pub claims: usize,
+    /// Claims that meet no rubric item.
+    pub unmatched: usize,
     pub usage: Usage,
     /// Reserved amounts whose real use is unknown.
     pub unknown_usage: Usage,
@@ -428,6 +576,7 @@ pub struct ArmSummary {
     pub started: usize,
     pub completed: usize,
     pub score: Spread,
+    pub unmatched: Spread,
     pub paid_usd: Spread,
     pub tokens: Spread,
     pub seconds: Spread,
@@ -442,6 +591,7 @@ pub struct Spread {
 
 #[derive(Debug, Serialize)]
 pub struct ItemResult {
+    pub case: String,
     pub id: String,
     pub topic: String,
     /// Runs that met the item, per arm in `arms` order.
@@ -469,16 +619,18 @@ impl Comparison {
             };
             let met: BTreeSet<String> = answer
                 .iter()
-                .flat_map(|a| score(&experiment.rubric, a))
+                .flat_map(|a| score(run.rubric, a))
                 .map(str::to_owned)
                 .collect();
             runs.push(RunResult {
                 run_id: run.manifest.run_id.clone(),
+                case: run.case.into(),
                 arm: run.arm.into(),
                 repetition: run.repetition,
                 status: state.status(),
                 score: met.len(),
                 claims: answer.as_ref().map_or(0, |a| a.claims.len()),
+                unmatched: answer.as_ref().map_or(0, |a| unmatched(run.rubric, a)),
                 usage: state.committed,
                 unknown_usage: state.held(),
                 seconds: state.runtime_ms(ledger.now_ms()) as f64 / 1000.0,
@@ -503,38 +655,37 @@ impl Comparison {
                         .filter(|r| r.status == RunStatus::Completed)
                         .count(),
                     score: spread(|r| r.score as f64),
+                    unmatched: spread(|r| r.unmatched as f64),
                     paid_usd: spread(|r| r.usage.paid.0 as f64 / 1e6),
                     tokens: spread(|r| r.usage.tokens as f64),
                     seconds: spread(|r| r.seconds),
                 }
             })
             .collect();
-        let items = experiment
-            .rubric
-            .items
-            .iter()
-            .map(|item| ItemResult {
-                id: item.id.clone(),
-                topic: item.topic.clone(),
-                met: experiment
-                    .arms
-                    .iter()
-                    .map(|a| {
-                        of(&a.name)
-                            .iter()
-                            .filter(|r| r.met.contains(&item.id))
-                            .count()
-                    })
-                    .collect(),
-            })
-            .collect();
+        let mut items = Vec::new();
+        for case in &experiment.cases {
+            for item in &case.rubric.items {
+                let met = |arm: &Arm| {
+                    of(&arm.name)
+                        .iter()
+                        .filter(|r| r.case == case.name && r.met.contains(&item.id))
+                        .count()
+                };
+                items.push(ItemResult {
+                    case: case.name.clone(),
+                    id: item.id.clone(),
+                    topic: item.topic.clone(),
+                    met: experiment.arms.iter().map(met).collect(),
+                });
+            }
+        }
         Ok(Self {
             experiment_id: experiment.spec.experiment_id.clone(),
             hash: experiment.hash.clone(),
             question: experiment.spec.question.clone(),
             simulated: experiment.mode() == Mode::DryRun,
             planned_runs: planned.len(),
-            rubric_items: experiment.rubric.items.len(),
+            rubric_items: experiment.cases[0].rubric.items.len(),
             arms,
             items,
             runs,
@@ -554,61 +705,83 @@ impl Comparison {
             out.push_str("> SIMULATED: mock workers only. These numbers mean nothing.\n\n");
         }
         out.push_str(
-            "> The score counts rubric facts mentioned in the answer, found by keyword. It does \
-             not detect wrong claims, and correct wording the rubric did not foresee is missed. \
+            "> The score counts rubric items mentioned in the answer, found by keyword. Correct \
+             wording the rubric did not foresee is missed. Unmatched claims meet no rubric item; \
+             they are not necessarily wrong. \
              Read the blinded sheet before drawing a conclusion. USD figures are estimates by \
              the Claude CLI.\n\n## Arms\n\nMedian (min to max) over every started run, including failures.\n\n\
-             | Arm | Completed | Score | USD | Tokens | Seconds |\n|---|---|---|---|---|---|\n",
+             | Arm | Completed | Score | Unmatched claims | USD | Tokens | Seconds |\n|---|---|---|---|---|---|---|\n",
         );
         for a in &self.arms {
             let _ = writeln!(
                 out,
-                "| {} | {}/{} | {} of {} | {} | {} | {} |",
+                "| {} | {}/{} | {} of {} | {} | {} | {} | {} |",
                 a.name,
                 a.completed,
                 a.started,
                 a.score.text(1),
                 self.rubric_items,
+                a.unmatched.text(1),
                 a.paid_usd.text(3),
                 a.tokens.text(0),
                 a.seconds.text(0)
             );
         }
+        let names: Vec<_> = self.arms.iter().map(|a| a.name.as_str()).collect();
+        let cases: BTreeSet<_> = self.items.iter().map(|i| i.case.as_str()).collect();
+        if cases.len() > 1 {
+            let _ = write!(
+                out,
+                "\n## Cases\n\nMedian score (min to max).\n\n| Case | {} |\n|---|{}\n",
+                names.join(" | "),
+                "---|".repeat(names.len())
+            );
+            for case in cases {
+                let cells: Vec<_> = names
+                    .iter()
+                    .map(|arm| {
+                        let mine = self.runs.iter();
+                        let mine = mine.filter(|r| r.arm == *arm && r.case == case);
+                        Spread::of(mine.map(|r| r.score as f64).collect()).text(1)
+                    })
+                    .collect();
+                let _ = writeln!(out, "| {case} | {} |", cells.join(" | "));
+            }
+        }
         out.push_str(
-            "\n## Runs\n\n| Run | Status | Score | Claims | Calls | USD | Unknown USD | Revisions |\n\
-             |---|---|---|---|---|---|---|---|\n",
+            "\n## Runs\n\n| Run | Status | Score | Claims | Unmatched | Calls | USD | Unknown USD | Revisions |\n\
+             |---|---|---|---|---|---|---|---|---|\n",
         );
         for r in &self.runs {
             let usd = |m: MicroUsd| m.0 as f64 / 1e6;
             let _ = writeln!(
                 out,
-                "| {} {} | {:?} | {} | {} | {} | {:.3} | {:.3} | {} |",
-                r.arm,
-                r.repetition,
+                "| {} | {:?} | {} | {} | {} | {} | {:.3} | {:.3} | {} |",
+                label(&r.case, &r.arm, r.repetition),
                 r.status,
                 r.score,
                 r.claims,
+                r.unmatched,
                 r.usage.external_calls,
                 usd(r.usage.paid),
                 usd(r.unknown_usage.paid),
                 r.revisions
             );
         }
-        if let [first, others @ ..] = &self.arms[..] {
-            out.push_str("\n## Paired differences\n\nSame repetition, minus the first arm.\n\n| Pair | Score | USD |\n|---|---|---|\n");
-            for other in others {
-                for b in self.runs.iter().filter(|r| r.arm == other.name) {
-                    let pair = self
-                        .runs
-                        .iter()
-                        .find(|a| a.arm == first.name && a.repetition == b.repetition);
-                    if let Some(a) = pair {
+        out.push_str(
+            "\n## Paired differences\n\nSame case and repetition.\n\n| Pair | Score | USD |\n|---|---|---|\n",
+        );
+        for (n, first) in names.iter().enumerate() {
+            for other in &names[n + 1..] {
+                for b in self.runs.iter().filter(|r| r.arm == *other) {
+                    let same = |a: &&RunResult| {
+                        a.arm == *first && a.case == b.case && a.repetition == b.repetition
+                    };
+                    if let Some(a) = self.runs.iter().find(same) {
                         let _ = writeln!(
                             out,
-                            "| {} - {} (repetition {}) | {:+} | {:+.3} |",
-                            other.name,
-                            first.name,
-                            b.repetition,
+                            "| {other} - {first} ({}) | {:+} | {:+.3} |",
+                            label(&b.case, "", b.repetition),
                             b.score as i64 - a.score as i64,
                             (b.usage.paid.0 as f64 - a.usage.paid.0 as f64) / 1e6
                         );
@@ -616,10 +789,9 @@ impl Comparison {
                 }
             }
         }
-        let names: Vec<_> = self.arms.iter().map(|a| a.name.as_str()).collect();
         let _ = write!(
             out,
-            "\n## Rubric items\n\nNumber of runs that mentioned each fact.\n\n| Item | Topic | {} |\n|---|---|{}\n",
+            "\n## Rubric items\n\nNumber of runs that mentioned each item.\n\n| Item | Topic | {} |\n|---|---|{}\n",
             names.join(" | "),
             "---|".repeat(names.len())
         );
@@ -628,7 +800,7 @@ impl Comparison {
             let _ = writeln!(
                 out,
                 "| {} | {} | {} |",
-                clean_cell(&i.id),
+                clean_cell(format!("{} {}", i.case, i.id).trim()),
                 clean_cell(&i.topic),
                 met.join(" | ")
             );
@@ -637,24 +809,29 @@ impl Comparison {
     }
 
     /// Answers for a human to grade without knowing which arm wrote them.
-    pub fn blinded_sheet(&self, rubric: &Rubric) -> String {
+    pub fn blinded_sheet(&self, experiment: &Experiment) -> String {
         let mut answers: Vec<_> = self
             .runs
             .iter()
             .filter_map(|r| {
                 Some((
+                    &r.case,
                     sha256_hex(format!("{}{}", self.hash, r.run_id).as_bytes()),
                     r.answer.as_ref()?,
                 ))
             })
             .collect();
-        answers.sort_by(|a, b| a.0.cmp(&b.0));
+        answers.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
         let mut out = format!(
-            "# Blinded grading sheet: {}\n\nMark each fact an answer states correctly, and note any wrong or unsupported claim.\n",
+            "# Blinded grading sheet: {}\n\nMark each item an answer states correctly, and note any wrong or unsupported claim.\n",
             self.experiment_id
         );
-        for (n, (_, answer)) in answers.iter().enumerate() {
-            let _ = write!(out, "\n## Answer {}\n\n", n + 1);
+        for (n, (case, _, answer)) in answers.iter().enumerate() {
+            let _ = write!(out, "\n## Answer {}", n + 1);
+            if !case.is_empty() {
+                let _ = write!(out, " ({case})");
+            }
+            out.push_str("\n\n");
             for c in &answer.claims {
                 let _ = writeln!(out, "- {}", clean(&c.text));
                 if let Some(q) = &c.quote {
@@ -664,8 +841,9 @@ impl Comparison {
             for l in &answer.limitations {
                 let _ = writeln!(out, "- Limitation: {}", clean(l));
             }
-            out.push_str("\n### Facts\n\n");
-            for i in &rubric.items {
+            out.push_str("\n### Items\n\n");
+            let cases = experiment.cases.iter().filter(|c| c.name == **case);
+            for i in cases.flat_map(|c| &c.rubric.items) {
                 let _ = writeln!(out, "- [ ] {}: {}", i.id, clean(&i.description));
             }
             out.push_str("\nWrong or unsupported claims:\n");
