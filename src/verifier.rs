@@ -90,7 +90,7 @@ pub fn check(
 }
 
 /// Ignores line wrapping and typographic quotes, nothing else.
-fn normalize(text: &str) -> String {
+pub(crate) fn normalize(text: &str) -> String {
     text.split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")

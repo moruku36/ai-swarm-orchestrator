@@ -1,0 +1,494 @@
+{
+  "title": "Magentic-One v1: facts a good summary should mention (draft)",
+  "items": [
+    {
+      "id": "C1",
+      "topic": "contribution",
+      "description": "Orchestratorが率いる5エージェントのチーム（専門役は4体）",
+      "evidence": "The team consists of five agents: a Coder, Computer Terminal, File Surfer, Web Surfer, and Orchestrator.",
+      "terms": [
+        [
+          "orchestrator"
+        ],
+        [
+          "five",
+          "four"
+        ]
+      ]
+    },
+    {
+      "id": "C2",
+      "topic": "contribution",
+      "description": "評価ツールAutoGenBenchも貢献の一つ",
+      "evidence": "AutoGenBench, a standalone tool for evaluating systems on agentic benchmarks",
+      "terms": [
+        [
+          "autogenbench"
+        ]
+      ]
+    },
+    {
+      "id": "C3",
+      "topic": "contribution",
+      "description": "GAIA・AssistantBench・WebArenaで最先端と統計的に競争力があるという主張",
+      "evidence": "statistically competitive performance to the state-of-the-art on three diverse and challenging agentic benchmarks: GAIA, AssistantBench, and WebArena",
+      "terms": [
+        [
+          "competitive",
+          "comparable"
+        ],
+        [
+          "gaia"
+        ],
+        [
+          "assistantbench"
+        ],
+        [
+          "webarena"
+        ]
+      ]
+    },
+    {
+      "id": "C4",
+      "topic": "contribution",
+      "description": "実装をオープンソースで公開",
+      "evidence": "We provide an open-source implementation of Magentic-One",
+      "terms": [
+        [
+          "open-source",
+          "open source",
+          "publicly available"
+        ]
+      ]
+    },
+    {
+      "id": "C5",
+      "topic": "contribution",
+      "description": "追加の調整なしでエージェントを追加・削除できるという主張",
+      "evidence": "allows agents to be added or removed from the team without additional prompt tuning or training",
+      "terms": [
+        [
+          "added",
+          "adding",
+          "add or remove",
+          "add and remove",
+          "add agents",
+          "modular",
+          "extensib"
+        ],
+        [
+          "tuning",
+          "training",
+          "without modification"
+        ]
+      ]
+    },
+    {
+      "id": "S1",
+      "topic": "setup",
+      "description": "タスクごとに新しいDockerコンテナから始めて影響を分離",
+      "evidence": "AutoGenBench will start from a blank slate with freshly initialized Docker containers",
+      "terms": [
+        [
+          "docker",
+          "container"
+        ],
+        [
+          "fresh",
+          "blank slate",
+          "isolat",
+          "initial"
+        ]
+      ]
+    },
+    {
+      "id": "S2",
+      "topic": "setup",
+      "description": "共通設定だが、ベンチマークごとに最終プロンプトが異なる",
+      "evidence": "each benchmark used a unique final prompt",
+      "terms": [
+        [
+          "prompt"
+        ],
+        [
+          "benchmark-specific",
+          "per-benchmark",
+          "each benchmark",
+          "unique",
+          "different final",
+          "own final"
+        ]
+      ]
+    },
+    {
+      "id": "S3",
+      "topic": "setup",
+      "description": "WebArenaを独自に検証422件・テスト390件へ分割",
+      "evidence": "assigned the 422 tasks with hashes starting with digits 0-7 to the validation set (the remaining 390 tasks were assigned to the test set)",
+      "terms": [
+        [
+          "webarena"
+        ],
+        [
+          "422",
+          "390",
+          "own split",
+          "self-imposed",
+          "own validation",
+          "self-created",
+          "self-made"
+        ]
+      ]
+    },
+    {
+      "id": "S4",
+      "topic": "setup",
+      "description": "比較対象の成績は公開リーダーボード（2024年10月21日時点）から取得",
+      "evidence": "according to the leaderboards as of October 21, 2024",
+      "terms": [
+        [
+          "leaderboard"
+        ]
+      ]
+    },
+    {
+      "id": "S5",
+      "topic": "setup",
+      "description": "比較対象の一部は独自検証が難しい",
+      "evidence": "neither open-source, nor described by technical reports, making them difficult to independently validate",
+      "terms": [
+        [
+          "independently",
+          "technical report",
+          "undocumented",
+          "not documented",
+          "hard to validate",
+          "difficult to validate",
+          "difficult to verify"
+        ]
+      ]
+    },
+    {
+      "id": "S6",
+      "topic": "setup",
+      "description": "z検定（α=0.05）で比較",
+      "evidence": "according to a z-test with α=0.05",
+      "terms": [
+        [
+          "z-test"
+        ]
+      ]
+    },
+    {
+      "id": "S7",
+      "topic": "setup",
+      "description": "誤差範囲はWaldの95%信頼区間",
+      "evidence": "we used a simple Wald 95% confidence interval for the proportion",
+      "terms": [
+        [
+          "wald"
+        ]
+      ]
+    },
+    {
+      "id": "S8",
+      "topic": "setup",
+      "description": "z検定はデータの対応関係を無視する",
+      "evidence": "The limitation of the z-test is that it ignores pairing of the data and is generally conservative.",
+      "terms": [
+        [
+          "pairing",
+          "unpaired",
+          "paired",
+          "mcnemar"
+        ],
+        [
+          "z-test",
+          "test"
+        ]
+      ]
+    },
+    {
+      "id": "R1",
+      "topic": "result",
+      "description": "GAIAで38%（GPT-4oとo1の構成）",
+      "evidence": "We observed task-completion rates of 38% on GAIA",
+      "terms": [
+        [
+          "gaia"
+        ],
+        [
+          "38%",
+          "38.0"
+        ]
+      ]
+    },
+    {
+      "id": "R2",
+      "topic": "result",
+      "description": "WebArenaで32.8%",
+      "evidence": "32.8% on WebArena",
+      "terms": [
+        [
+          "webarena"
+        ],
+        [
+          "32.8"
+        ]
+      ]
+    },
+    {
+      "id": "R3",
+      "topic": "result",
+      "description": "AssistantBenchの正確度27.7%",
+      "evidence": "attained an accuracy of 27.7% on AssistantBench",
+      "terms": [
+        [
+          "assistantbench"
+        ],
+        [
+          "27.7"
+        ]
+      ]
+    },
+    {
+      "id": "R4",
+      "topic": "result",
+      "description": "o1が一部タスクを拒否したため、WebArenaはGPT-4o構成のみ",
+      "evidence": "since the o1 model refused to complete 26% of WebArena Gitlab tasks, and 12% of Shopping Administration tasks",
+      "terms": [
+        [
+          "o1"
+        ],
+        [
+          "webarena"
+        ],
+        [
+          "refus",
+          "26%"
+        ]
+      ]
+    },
+    {
+      "id": "R5",
+      "topic": "result",
+      "description": "WebArenaではWebPilotとJace.AIのほうが統計的に高い",
+      "evidence": "except for WebPilot [75] and Jace.AI (which achieve statistically higher scores)",
+      "terms": [
+        [
+          "webpilot"
+        ],
+        [
+          "jace"
+        ]
+      ]
+    },
+    {
+      "id": "R6",
+      "topic": "result",
+      "description": "WebArenaは検証35.1%からテスト30.5%に低下し、軽い過学習を示唆",
+      "evidence": "Magentic-One correctly performed 35.1% of tasks (148 of 422), falling to 30.5% (119 of 390) for the test set",
+      "terms": [
+        [
+          "35.1"
+        ],
+        [
+          "30.5"
+        ]
+      ]
+    },
+    {
+      "id": "R7",
+      "topic": "result",
+      "description": "台帳を外すと成績が31%低下",
+      "evidence": "without the full ledgers, performance drops by 31%",
+      "terms": [
+        [
+          "31%"
+        ]
+      ]
+    },
+    {
+      "id": "R8",
+      "topic": "result",
+      "description": "専門エージェントを1体外すと21〜39%低下",
+      "evidence": "removing any single agent reduces performance by between 21% (Coder, Executor) to 39% (FileSurfer)",
+      "terms": [
+        [
+          "21%",
+          "21-39",
+          "21 to 39"
+        ],
+        [
+          "39%"
+        ]
+      ]
+    },
+    {
+      "id": "R9",
+      "topic": "result",
+      "description": "部品を外す実験はGAIAの検証データで実施",
+      "evidence": "On the validation set of GAIA [29], we perform multiple ablation experiments",
+      "terms": [
+        [
+          "ablation",
+          "ablat",
+          "31%"
+        ],
+        [
+          "gaia"
+        ],
+        [
+          "validation",
+          "development set"
+        ]
+      ]
+    },
+    {
+      "id": "R10",
+      "topic": "result",
+      "description": "失敗分析はGPT-4oによる自動分類",
+      "evidence": "we opted to automate log analysis using LLMs",
+      "terms": [
+        [
+          "error analysis",
+          "postmortem",
+          "post-mortem",
+          "failure",
+          "error code",
+          "logs"
+        ],
+        [
+          "gpt-4o",
+          "llm",
+          "automat"
+        ]
+      ]
+    },
+    {
+      "id": "L1",
+      "topic": "limitation",
+      "description": "正確さだけの評価で、費用や利用者の価値を見ていない",
+      "evidence": "evaluated on benchmarks that consider only the accuracy or correctness of final results",
+      "terms": [
+        [
+          "accuracy-only",
+          "accuracy-focused",
+          "only accuracy",
+          "only the accuracy",
+          "accuracy focused",
+          "accuracy or correctness",
+          "only correctness",
+          "correctness only",
+          "accuracy only",
+          "only final"
+        ]
+      ]
+    },
+    {
+      "id": "L2",
+      "topic": "limitation",
+      "description": "費用と待ち時間が大きい（1件あたり数ドル、数十分）",
+      "evidence": "incurring perhaps several US dollars, and tens of minutes per task",
+      "terms": [
+        [
+          "cost"
+        ],
+        [
+          "latency",
+          "minutes",
+          "slow"
+        ]
+      ]
+    },
+    {
+      "id": "L3",
+      "topic": "limitation",
+      "description": "扱える情報の種類が限られる（動画・図・音声など）",
+      "evidence": "Magentic-One cannot currently process or navigate all modalities.",
+      "terms": [
+        [
+          "modalit",
+          "video",
+          "audio"
+        ]
+      ]
+    },
+    {
+      "id": "L4",
+      "topic": "limitation",
+      "description": "できる操作が限られる",
+      "evidence": "While agents in Magentic-One are afforded tools for the most common actions, tooling is not comprehensive.",
+      "terms": [
+        [
+          "action space",
+          "limited action",
+          "actions",
+          "hover"
+        ]
+      ]
+    },
+    {
+      "id": "L5",
+      "topic": "limitation",
+      "description": "コード作成能力が限られる（複数ファイルは苦手など）",
+      "evidence": "the Coder is ill-suited to operate over existing complex, or multi-file, code bases",
+      "terms": [
+        [
+          "coding",
+          "coder",
+          "code base",
+          "codebase"
+        ],
+        [
+          "limit",
+          "multi-file",
+          "ill-suited",
+          "standalone",
+          "simple",
+          "weak"
+        ]
+      ]
+    },
+    {
+      "id": "L6",
+      "topic": "limitation",
+      "description": "チームの構成が固定",
+      "evidence": "composition is fixed to a common set of five agents",
+      "terms": [
+        [
+          "fixed"
+        ],
+        [
+          "team",
+          "agents",
+          "membership",
+          "composition"
+        ]
+      ]
+    },
+    {
+      "id": "L7",
+      "topic": "limitation",
+      "description": "学んだことを次のタスクに引き継がない",
+      "evidence": "such insights are discarded between tasks",
+      "terms": [
+        [
+          "learn",
+          "insight",
+          "memory"
+        ],
+        [
+          "between tasks",
+          "across tasks",
+          "from task to task",
+          "limited learning",
+          "no learning",
+          "no cross-task",
+          "long-term",
+          "discard"
+        ]
+      ]
+    }
+  ]
+}

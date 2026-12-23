@@ -6,6 +6,7 @@ pub mod claude;
 pub mod clock;
 pub mod error;
 pub mod event;
+pub mod experiment;
 pub mod ledger;
 pub mod manifest;
 pub mod report;
