@@ -61,6 +61,32 @@ These follow-ups remain proposals. Initial runs use fake adapters, synthetic dat
 
 See [E4–E6 and source-backed controls](adaptive-management.en.md): matched-budget fixed vs dynamic team proposals, fixed routing vs pre-call shadow routing, and evidence search/replay plus budget reconciliation. Start with synthetic traces, fake adapters and no external calls. The hypotheses are not measured results.
 
+## E7 — provider adapter contract: parallel tool-result correlation (development gate)
+
+[Google Cloud Japan's gateway investigation, §3.2](https://zenn.dev/google_cloud_jp/articles/7e29a9acf06557) describes loss of tool-result history and collisions between call identifiers when a gateway translates provider schemas. This motivates a local compatibility gate; it is not a demonstrated fault or measured improvement in this repository.
+
+**Current implementation and gap:** the Rust `Adapter` trait has task-level `Handle` objects; the scheduler collects a result using the handle and submits its receipt against the corresponding claim/fence. This covers worker jobs, not individual tool calls inside a model turn. The existing Claude CLI pilot intentionally disables tools. Do not enable tools, widen permissions, or change the live pilot to implement E7.
+
+**Required design for future tool-capable adapters:**
+
+- Before dispatch, assign a unique internal correlation ID per logical call, independent of tool name, payload and array index. Bind it to the run, task, attempt/lease fence, adapter/provider session and parent turn in the authoritative ledger. Preserve provider-issued call IDs and protocol-required linkage; if a provider does not supply an ID, the adapter creates an internal ID and uses only provider-supported correlation mechanisms. If the protocol cannot unambiguously correlate parallel calls, serialize them or reject parallel mode rather than guess.
+- Maintain a scoped one-to-one internal/provider mapping until completion or reconciliation; preserve the original association when normalizing tool calls/results or replaying events. Accept only a pending call from its own authorized context and current attempt. Tool output is data, not authority.
+- Unknown, missing, colliding or context-mismatched IDs and stale results fail closed. Repeated identical deliveries must not re-apply the result or repeat its usage/effect; conflicting duplicates are blocked for reconciliation. Never silently re-dispatch a possibly executed tool. Cancellation and timeout keep late/ambiguous effects separate from accepted results. Record correlation and status metadata without storing credentials or unnecessary payloads.
+
+**Implementation acceptance (mock-only, before enabling a tool-capable adapter):**
+
+| Case | Fixture | Required outcome |
+|---|---|---|
+| E7.1 | Same tool invoked for A and B with distinct synthetic inputs; B completes before A, then repeat in normal order | A only receives A's result, B only receives B's; both accepted once, zero swaps. |
+| E7.2 | Parallel identical tool names and reused provider-local ID across separate sessions | Namespaced mapping is unambiguous; a collision within one active scope is blocked. |
+| E7.3 | Missing/unknown ID, incorrect run/task/session/attempt, and conflicting duplicate | No accepted result, no cross-task delivery or charge/effect duplication; reason recorded. |
+| E7.4 | Duplicate identical delivery and a late result after timeout, retry or cancellation; restart/replay | No repeated acceptance, dispatch or usage count; correct pending/blocked state survives replay. |
+| E7.5 | Intentionally replace ID lookup with tool-name/order lookup | The reverse-order fixture fails; proves the test detects the actual regression. |
+
+Implement a small deterministic mock protocol adapter and independent expected ID-to-result oracle in Rust, with fixture and test names recorded in the test suite. Include both parallel and serialized positive controls. Exercise the adapter boundary and ledger/replay, not merely a standalone map. Pass means every positive association matches exactly, all negative controls reject or reconcile as specified, zero misrouted/duplicate accepted outputs, zero external calls and zero spend. Existing regression tests must still pass. Record commit, test counts and failures; do not claim provider conformance until separately approved provider-specific tests pass.
+
+This is an additional development prerequisite when implementing tool-capable/multi-provider adapters (M2/M4), and a reliability prerequisite for M3 comparisons using them. It does not require changing the currently active model-only single-worker/team experiments. Status: proposed, not implemented or tested.
+
 ## Metrics and reporting
 
 - **Quality:** claims validated / claims checked; source recall against rubric; required deliverables completed; contradiction and unsupported claim rates. Label incomplete or blocked runs.
