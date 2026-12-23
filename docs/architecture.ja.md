@@ -70,6 +70,8 @@ stateDiagram-v2
     Review --> Ready: 上限付き再検証
     Review --> Blocked: 証跡不足
     Blocked --> Ready: 解決・必要な承認
+    Blocked --> Cancelled: Run取消・結果不明の試行なし
+    Planned --> Cancelled: Run取消
     Ready --> Cancelled
     Running --> Cancelled: 停止確認または照合
     Accepted --> [*]
@@ -109,9 +111,14 @@ WindowsのStrata GPUは排他リース1つ。NemoとQwenは同時起動しない
 
 ## 6. サービス設計
 
-M1ではPython 3標準ライブラリ・SQLite WAL・JSON契約・CLI・模擬ワーカー。まずはプロセス内スケジューラでよく、初めから分散基盤やデーモンを導入しない。以下は提案インターフェースであり未実装。
+M1ではRust・SQLite WAL・JSON契約・CLI・模擬ワーカー。まずはプロセス内スケジューラでよく、初めから分散基盤やデーモンを導入しない。
+
+**言語の決定（2026-12-23）：** 以前の案はPython 3標準ライブラリだった。状態を型で表して遷移の処理漏れをコンパイル時に検出でき、ラボ機には実行ファイル1つを置けばよいことから、本人がRustを選択した。代わりにコンパイラと少数の外部クレート（`rusqlite`、`serde`、`clap`、`sha2`、`thiserror`）が必要になる。予算やリースの規則は型では証明できないため、SQLiteトランザクションと障害注入テストで確認する。アダプターは将来、JSONをやり取りする別プロセスにでき、その場合の言語は問わない。
+
+インターフェース（Webサービス以外はM1で実装済み）：
 - `swarm plan <manifest>`：構成、依存関係、予算を模擬確認。
 - `swarm run <manifest> --dry-run`、`swarm status <run-id>`、`swarm report <run-id>`、`swarm cancel <run-id>`。
+- `swarm resolve <run-id> <task-id> --action retry|confirm-stopped --note <理由>`：保留中のタスクに対する本人の判断を記録。
 - 将来の非公開認証付きWebサービス：実行登録、タスク時系列/DAG、証跡、操作ごとの承認、停止、報告出力。先に読み取りUIを作り、サーバー側でアクセス制御を行う。一般公開や自動デプロイはしない。
 
 アダプター契約の候補：`capabilities()`、`submit(task, idempotency_key)`、`status(handle)`、`collect(handle)`、`cancel(handle)`。提供元ごとに状態を対応付ける。直接APIがない場合は明示的な手動引き渡し待ちにする。認証・接続許可リスト・ネットワーク制御は実行環境で設定し、リポジトリに初期値として持たない。

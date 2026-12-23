@@ -66,6 +66,8 @@ stateDiagram-v2
     Review --> Ready: bounded revision
     Review --> Blocked: missing evidence
     Blocked --> Ready: resolved + explicit authorization if needed
+    Blocked --> Cancelled: run cancelled + no attempt in doubt
+    Planned --> Cancelled: run cancelled
     Ready --> Cancelled
     Running --> Cancelled: cancel or reconcile
     Accepted --> [*]
@@ -105,9 +107,14 @@ The independent evaluator cannot write implementation artifacts or see agent ide
 
 ## 6. Service design
 
-M1: Python 3 standard library, SQLite WAL, JSON event/manifest contracts, CLI and fake workers; no daemon or network necessary. Prefer simple in-process scheduler before a distributed framework. Suggested interfaces (proposed, not implemented): 
+M1: Rust, SQLite WAL, JSON event/manifest contracts, CLI and fake workers; no daemon or network necessary. Prefer simple in-process scheduler before a distributed framework.
+
+**Language decision (2026-12-23):** the earlier draft specified the Python 3 standard library. The owner chose Rust because typed states and exhaustive matching catch unhandled transitions at compile time, and the lab host needs only one executable. The costs are a compiler toolchain and a few third-party crates (`rusqlite`, `serde`, `clap`, `sha2`, `thiserror`). Types do not prove budget or lease rules; those rely on SQLite transactions and failure-injection tests. Adapters may later run as separate processes exchanging JSON, so they can use any language.
+
+Interfaces (implemented in M1 except the web service):
 - `swarm plan <manifest>` validates and outputs dry-run graph and budget.
 - `swarm run <manifest> --dry-run`, `swarm status <run-id>`, `swarm report <run-id>`, `swarm cancel <run-id>`.
+- `swarm resolve <run-id> <task-id> --action retry|confirm-stopped --note <reason>` records the owner's decision on a blocked task.
 - Later private authenticated web service: create runs, view task timelines/DAG, inspect evidence, approve exact action, cancel and export report. Read-only dashboard first; server-side access control; no public listener or automatic deployments.
 
 Separate adapter interface: `capabilities()`, `submit(task, idempotency_key)`, `status(handle)`, `collect(handle)`, `cancel(handle)`. Explicit status mapping, not a common assumption of all platforms. No direct app API? Return an awaiting-handoff state with a clear manual handoff. Credentials, allowlists and network policy are deployment-time configuration, not repo defaults.
