@@ -277,6 +277,10 @@ impl Experiment {
             );
             // An arm must always do the same work, or its cost means nothing.
             require(
+                m.routing.lounge.is_none(),
+                format!("arm '{name}': the agent-lounge adapter is not supported in experiments"),
+            );
+            require(
                 m.solo_first.is_none(),
                 format!("arm '{name}': solo_first is not supported in experiments"),
             );

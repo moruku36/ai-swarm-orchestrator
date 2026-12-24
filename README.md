@@ -92,6 +92,24 @@ swarm run my-run.json --live --approve <scope-hash>  # approves exactly that sco
 - USD figures are estimates from the CLI, not a bill. A single call can pass its limit: in the first live run a 0.30 USD task reached 0.42 USD before the CLI stopped it. Leave headroom.
 - Usage of a killed or crashed call is unknown, so its full reservation stays counted.
 
+## Asking Dots through the Agent Lounge (M2)
+
+We found no official way for a program to send a task to OpenAI's Dots and read the answer. The `agent-lounge` adapter therefore files each task as a request in your private lounge repository, in the format Dots already uses there, and waits for the result.
+
+A live manifest needs adapter `agent-lounge`, no `routing.model`, token and USD budgets of 0, one external call per task, and:
+
+```json
+"lounge": {"repository": "https://github.com/OWNER/LOUNGE", "requester": "Swarm", "worker": "Dots", "timeout_hours": 24}
+```
+
+- The answer can take hours, because the agent reads the lounge on its own schedule. You can stop the program; the same command finds the request again and does not file it twice.
+- Results pass the same quote check, and the SHA-256 in the request must match the result file. Anyone who can push to the lounge could have written the result.
+- The agent does not report tokens or cost, so only the number of requests is limited. Its use counts towards your own plan.
+- The request tells the agent to change nothing else. This program cannot enforce that, because the agent runs with its own tools and permissions.
+- Cancelling withdraws a request nobody has taken. A request that was taken can only be stopped by the agent.
+
+Tested against a local Git repository only. No request has been sent to Dots yet, and one run cannot mix Claude and the lounge.
+
 ## One worker first, a team only if needed
 
 Add a `solo_first` task to a manifest and it runs alone; `tasks` then describes the team. Both share one budget and one approval.
@@ -138,7 +156,7 @@ Not implemented yet: dynamic team proposals, shadow routing, evidence search and
 |---|---|
 | M0 | Design, contracts, synthetic workload and evaluation plan (this repository) |
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
-| M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport |
+| M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport (Agent Lounge adapter done, not yet tried live) |
 | M3 | Two or three specialized workers, verifier, bounded comparison (done: two small comparisons, one difficulty test and one live handover; no clear quality gain from a team found) |
 | M4 | Private dashboard and approval queue; add providers individually |
 

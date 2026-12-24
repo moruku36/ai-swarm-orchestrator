@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::Result;
 use crate::ledger::Ledger;
-use crate::manifest::{Manifest, Mode, Usage};
+use crate::manifest::{Lounge, Manifest, Mode, Usage};
 use crate::state::{RunState, RunStatus, TaskState};
 use crate::verifier::WorkerOutput;
 
@@ -13,12 +13,17 @@ const SIMULATED: &str =
 const LIVE: &str = "Written by an AI model. Every quote was found in the stored source text, but whether \
 the source supports the claim was not checked. Review it before relying on it. USD figures are \
 estimates by the Claude CLI, not a bill.";
+const LOUNGE: &str = "Written by an agent reached through the Agent Lounge. Every quote was found in the \
+stored source text, but whether the source supports the claim was not checked. Anyone who can push \
+to the lounge could have written it. Review it before relying on it. Tokens and cost are not \
+reported by the agent.";
 
 #[derive(Debug, Serialize)]
 pub struct PlanReport {
     pub run_id: String,
     pub mode: Mode,
     pub model: Option<String>,
+    pub lounge: Option<Lounge>,
     pub scope_hash: String,
     /// Tried before the stages, which run only if it hands over.
     pub solo_first: Option<String>,
@@ -52,6 +57,7 @@ impl PlanReport {
             run_id: manifest.run_id.clone(),
             mode: manifest.mode,
             model: manifest.routing.model.clone(),
+            lounge: manifest.routing.lounge.clone(),
             scope_hash: manifest.scope_hash()?,
             solo_first: manifest.solo_first.as_ref().map(|t| t.id.clone()),
             stages: manifest
@@ -78,7 +84,13 @@ impl PlanReport {
                 "one attempt per task"
             }
         );
-        if self.mode == Mode::Live {
+        if let Some(l) = &self.lounge {
+            let _ = writeln!(
+                out,
+                "Agent:  {} (LIVE: pushes task text and source snapshots to {})",
+                l.worker, l.repository
+            );
+        } else if self.mode == Mode::Live {
             let _ = writeln!(
                 out,
                 "Model:  {} (LIVE: sends task text and source snapshots to Anthropic)",
@@ -114,6 +126,8 @@ pub struct RunReport {
     pub run_id: String,
     pub status: RunStatus,
     pub simulated: bool,
+    /// Answered by an agent reached through the Agent Lounge.
+    pub via_lounge: bool,
     pub goal: String,
     pub scope_hash: String,
     pub cancel_reason: Option<String>,
@@ -187,6 +201,7 @@ impl RunReport {
             run_id: run_id.into(),
             status: state.status(),
             simulated: state.manifest.mode == Mode::DryRun,
+            via_lounge: state.manifest.routing.lounge.is_some(),
             goal: state.manifest.goal.clone(),
             scope_hash: state.scope_hash.clone(),
             cancel_reason: state.cancel_reason.clone(),
@@ -243,7 +258,13 @@ impl RunReport {
         let mut out = format!(
             "# Run report: {}\n\n> {}\n\n- Status: {:?}\n- Goal: {}\n- Scope hash: `{}`\n",
             self.run_id,
-            if self.simulated { SIMULATED } else { LIVE },
+            if self.simulated {
+                SIMULATED
+            } else if self.via_lounge {
+                LOUNGE
+            } else {
+                LIVE
+            },
             self.status,
             clean(&self.goal),
             self.scope_hash

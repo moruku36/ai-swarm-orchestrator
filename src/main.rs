@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
+use std::time::Duration;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use swarm_orchestrator::adapter::{Adapter, MockAdapter};
@@ -11,6 +12,7 @@ use swarm_orchestrator::experiment::{
     Comparison, Experiment, MAX_CONSECUTIVE_FAILURES, load_manifest,
 };
 use swarm_orchestrator::ledger::{CreateOutcome, Ledger};
+use swarm_orchestrator::lounge::LoungeAdapter;
 use swarm_orchestrator::manifest::Mode;
 use swarm_orchestrator::report::{PlanReport, RunReport};
 use swarm_orchestrator::scheduler::{DEFAULT_LEASE_MS, Scheduler, Settled};
@@ -20,7 +22,10 @@ use swarm_orchestrator::{Error, Result};
 /// The run stopped without completing: blocked, failed, cancelled or waiting.
 const EXIT_INCOMPLETE: u8 = 3;
 
-/// Multi-agent run controller: local simulation, and a capped read-only live pilot
+/// How often the lounge is fetched while waiting for an answer.
+const LOUNGE_POLL: Duration = Duration::from_secs(60);
+
+/// Multi-agent run controller: local simulation, and capped live runs
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
@@ -50,7 +55,8 @@ enum Command {
         /// Simulate with mock workers
         #[arg(long, required_unless_present = "live", conflicts_with = "live")]
         dry_run: bool,
-        /// Send the task text and source snapshots to Claude, using your login
+        /// Send the task text and source snapshots to Claude, or to the agent
+        /// lounge named in the manifest, using your login
         #[arg(long, requires = "approve")]
         live: bool,
         /// Scope hash printed by `swarm plan`. Approves that scope and its limits
@@ -175,13 +181,38 @@ fn execute(cli: Cli) -> Result<ExitCode> {
                 ));
             }
             let clock = Rc::new(SystemClock);
+            // Connect first: without access there is no point in creating a run.
+            let lounge = match &manifest.routing.lounge {
+                Some(l) => Some(LoungeAdapter::new(l, clock.clone(), LOUNGE_POLL)?),
+                None => None,
+            };
             let mut ledger = Ledger::open(&cli.db, clock.clone())?;
             if ledger.create_run(&manifest, &snapshots)? == CreateOutcome::Resumed {
                 eprintln!("Continuing existing run '{}'", manifest.run_id);
             }
-            let settled = match (&approve, &manifest.routing.model) {
-                (Some(hash), Some(model)) => {
-                    ledger.approve(&manifest.run_id, hash, "owner")?;
+            if let Some(hash) = &approve {
+                ledger.approve(&manifest.run_id, hash, "owner")?;
+            }
+            let settled = match (lounge, &manifest.routing.model) {
+                (Some(mut adapter), _) => {
+                    eprintln!(
+                        "Waiting for the agent, which may take hours. Stopping this program is \
+                         safe: the same command continues the run."
+                    );
+                    // The lease must outlive this process, or continuing later
+                    // would find the outcome unknown.
+                    let lease_ms = manifest.budget.max_runtime_seconds * 1000;
+                    let worker = format!("local-{}", std::process::id());
+                    Scheduler::new(
+                        &mut ledger,
+                        &mut adapter,
+                        &manifest.run_id,
+                        &worker,
+                        lease_ms,
+                    )
+                    .run(std::thread::sleep)?
+                }
+                (None, Some(model)) if live => {
                     let mut adapter = ClaudeCli::new(&claude, model)?;
                     drive(&mut ledger, &mut adapter, &manifest.run_id)?
                 }
@@ -196,6 +227,9 @@ fn execute(cli: Cli) -> Result<ExitCode> {
             );
             if settled == Settled::WaitingForResource {
                 eprintln!("An exclusive resource is held by another run; run again later.");
+            }
+            if settled == Settled::Status(RunStatus::Cancelling) {
+                eprintln!("The agent had already taken a request. Run again to check on it.");
             }
             if settled != Settled::Status(RunStatus::Completed) {
                 return Ok(ExitCode::from(EXIT_INCOMPLETE));

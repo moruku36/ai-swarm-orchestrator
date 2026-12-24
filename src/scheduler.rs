@@ -8,7 +8,6 @@ use crate::state::{RunState, RunStatus, TaskState};
 use crate::{Error, Result};
 
 pub const DEFAULT_LEASE_MS: u64 = 5_000;
-const POLL: Duration = Duration::from_millis(20);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Settled {
@@ -56,6 +55,7 @@ impl<'a, A: Adapter> Scheduler<'a, A> {
     /// One pass: poll workers, verify results, then dispatch what is ready.
     pub fn tick(&mut self) -> Result<RunState> {
         let state = self.ledger.advance(&self.run_id)?;
+        self.adopt(&state)?;
         for fence in self.in_flight.keys().copied().collect::<Vec<_>>() {
             self.poll(fence, &state)?;
         }
@@ -72,6 +72,8 @@ impl<'a, A: Adapter> Scheduler<'a, A> {
 
     /// Ticks until the run ends or cannot continue without outside help.
     pub fn run(&mut self, mut sleep: impl FnMut(Duration)) -> Result<Settled> {
+        let caps = self.adapter.capabilities();
+        let mut stopping = false;
         loop {
             let state = self.tick()?;
             let status = state.status();
@@ -81,11 +83,45 @@ impl<'a, A: Adapter> Scheduler<'a, A> {
                     return Ok(Settled::WaitingForResource);
                 }
                 RunStatus::Active => {}
-                RunStatus::Cancelling if running => {}
+                // One more pass shows whether the stop worked. Work that outlives
+                // this process is not worth waiting for.
+                RunStatus::Cancelling if running && !(stopping && caps.resumable) => {
+                    stopping = true;
+                }
                 done => return Ok(Settled::Status(done)),
             }
-            sleep(POLL);
+            sleep(caps.poll);
         }
+    }
+
+    /// Takes over attempts that an earlier process left running, if the
+    /// adapter can find them again.
+    fn adopt(&mut self, state: &RunState) -> Result<()> {
+        let caps = self.adapter.capabilities();
+        if !caps.resumable {
+            return Ok(());
+        }
+        let orphans = state.tasks.values().filter_map(|t| t.claim.clone());
+        for claim in orphans.filter(|c| c.adapter == caps.name) {
+            if self.in_flight.contains_key(&claim.fence) {
+                continue;
+            }
+            match self.adapter.find(claim.attempt, &claim.idempotency_key) {
+                Some(handle) => self.track(claim, handle),
+                None if state.cancel_reason.is_none() => self.dispatch(claim)?,
+                None => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn track(&mut self, claim: Claim, handle: Handle) {
+        let entry = InFlight {
+            claim,
+            handle,
+            stop_sent: false,
+        };
+        self.in_flight.insert(entry.claim.fence, entry);
     }
 
     fn dispatch(&mut self, claim: Claim) -> Result<()> {
@@ -112,19 +148,13 @@ impl<'a, A: Adapter> Scheduler<'a, A> {
             feedback: state.tasks[&claim.task].last_error.clone(),
         };
         match self.adapter.submit(request, &claim.idempotency_key) {
-            Ok(handle) => {
-                let entry = InFlight {
-                    claim,
-                    handle,
-                    stop_sent: false,
-                };
-                self.in_flight.insert(entry.claim.fence, entry);
-            }
+            Ok(handle) => self.track(claim, handle),
             Err(SubmitError::NotStarted(reason)) => {
                 self.ledger
                     .fail(&self.run_id, &claim, &reason, Some(Default::default()))?;
             }
-            // Never resend: let the lease run out and be handled as unknown.
+            // Never resend blindly: `adopt` looks for it if the adapter can,
+            // otherwise the lease runs out and the outcome is unknown.
             Err(SubmitError::Ambiguous(_)) => {}
         }
         Ok(())
@@ -148,7 +178,8 @@ impl<'a, A: Adapter> Scheduler<'a, A> {
         }
         match status {
             WorkerStatus::Running => {
-                if let Some(c) = current {
+                // Work that outlives this process has one lease for its whole time.
+                if let Some(c) = current.filter(|_| !self.adapter.capabilities().resumable) {
                     let remaining = c.expires_at_ms.saturating_sub(self.ledger.now_ms());
                     if remaining < self.lease_ms / 2 {
                         self.ledger.renew(&self.run_id, &job.claim, self.lease_ms)?;

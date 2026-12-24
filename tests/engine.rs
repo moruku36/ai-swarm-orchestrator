@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use serde_json::{Value, json};
 use swarm_orchestrator::Error;
-use swarm_orchestrator::adapter::{Adapter, Capabilities, Fault, MockAdapter};
+use swarm_orchestrator::adapter::{Adapter, Capabilities, FAST_POLL, Fault, MockAdapter};
 use swarm_orchestrator::clock::{Clock, ManualClock, SystemClock};
 use swarm_orchestrator::event::{BlockKind, Claim, Event, Resolution};
 use swarm_orchestrator::ledger::{CreateOutcome, Ledger, SubmitOutcome, WorkerReceipt};
@@ -666,6 +666,8 @@ fn network_adapters_need_an_approved_live_run() {
         name: "claude-cli",
         read_only: true,
         uses_network: true,
+        resumable: false,
+        poll: FAST_POLL,
     };
     let dry = manifest("dry", 1000, &[("a", &[], 100, &[])]);
     let mut lab = Lab::with(&dry);

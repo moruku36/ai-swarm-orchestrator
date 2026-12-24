@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::time::Duration;
 
 use crate::clock::Clock;
 use crate::manifest::{MOCK_ADAPTER, MicroUsd, TaskSpec, Usage};
@@ -11,7 +12,15 @@ pub struct Capabilities {
     /// True only if repeating an attempt can never repeat an external effect.
     pub read_only: bool,
     pub uses_network: bool,
+    /// The work outlives this process, and `submit` with the same key and
+    /// attempt finds it again instead of starting it twice.
+    pub resumable: bool,
+    /// How often `status` is worth asking.
+    pub poll: Duration,
 }
+
+/// For workers in this process or its children.
+pub const FAST_POLL: Duration = Duration::from_millis(20);
 
 #[derive(Debug, Clone)]
 pub struct TaskRequest {
@@ -68,6 +77,10 @@ pub trait Adapter {
         request: TaskRequest,
         idempotency_key: &str,
     ) -> Result<Handle, SubmitError>;
+    /// Finds work submitted by an earlier process, without starting any.
+    fn find(&mut self, _attempt: u32, _idempotency_key: &str) -> Option<Handle> {
+        None
+    }
     fn status(&mut self, handle: Handle) -> WorkerStatus;
     fn collect(&mut self, handle: Handle) -> Collected;
     /// Requests a stop. Only `status` returning `Cancelled` confirms it.
@@ -142,6 +155,8 @@ impl Adapter for MockAdapter {
             name: MOCK_ADAPTER,
             read_only: true,
             uses_network: false,
+            resumable: false,
+            poll: FAST_POLL,
         }
     }
 
