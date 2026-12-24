@@ -107,7 +107,7 @@ The team starts in two cases only:
 
 A failed call, an unknown result or an exhausted budget does not start the team, since a team would only spend more. The gate checks quotes, not whether the answer is right or complete, so a weak answer with valid quotes is accepted.
 
-A task can list its own `sources` to read only part of the material. To divide one long document, save it as several snapshots; the tool does not split files. This has been tested with mock workers only.
+A task can list its own `sources` to read only part of the material. To divide one long document, save it as several snapshots; the tool does not split files. In one live run, a log too large for the solo limit went straight to a team of five, which found all ten planted errors for about 0.68 USD. We set that limit to force the handover, so this does not show that a team is better. See the [results](experiments/handover-trial/RESULTS.md). The handover after a rejected answer has been tested with mock workers only.
 
 ## Comparing a team with one worker (M3)
 
@@ -139,7 +139,7 @@ Not implemented yet: dynamic team proposals, shadow routing, evidence search and
 | M0 | Design, contracts, synthetic workload and evaluation plan (this repository) |
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
 | M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport |
-| M3 | Two or three specialized workers, verifier, bounded comparison (two small comparisons and one difficulty test done; no clear quality gain from a team found) |
+| M3 | Two or three specialized workers, verifier, bounded comparison (done: two small comparisons, one difficulty test and one live handover; no clear quality gain from a team found) |
 | M4 | Private dashboard and approval queue; add providers individually |
 
 Start with one public-paper investigation, not automatic production changes or competition submissions. All integration and live execution gates remain closed until separately validated.

@@ -845,7 +845,8 @@ fn problems_a_team_would_share_do_not_hand_over() {
 fn split_sources(solo_limit: u64) -> (Manifest, Vec<String>) {
     let texts = vec!["a".repeat(160), "b".repeat(160)];
     let mut m = solo_first(2000);
-    m.sources = vec!["doc:a".into(), "doc:b".into()];
+    // Not in name order: the mock must quote the source it cites.
+    m.sources = vec!["doc:b".into(), "doc:a".into()];
     m.source_snapshots = serde_json::from_value(json!([
         {"source": "doc:a", "path": "a", "sha256": swarm_orchestrator::sha256_hex(texts[0].as_bytes())},
         {"source": "doc:b", "path": "b", "sha256": swarm_orchestrator::sha256_hex(texts[1].as_bytes())}

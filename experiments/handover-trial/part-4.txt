@@ -1,0 +1,206 @@
+Equipment loans of the Marlow observatory, 2025: log, part 4 of 4
+
+Entry | Date | Item | What happened
+E0644 | 2025-10-01 | T498 | returned by Jarrow in good order, with the serial plate read aloud and compared with the register
+E0645 | 2025-10-01 | T917 | returned by Dunmore in good order, with the serial plate read aloud and compared with the register
+E0646 | 2025-10-01 | T371 | returned by Castel in good order, with the serial plate read aloud and compared with the register
+E0647 | 2025-10-02 | T889 | returned by Ekdahl in good order, tested for a minute at the desk with nothing unusual to note
+E0648 | 2025-10-03 | T617 | returned by Dunmore in good order, with the battery charged and the lens cap present as on the packing list
+E0649 | 2025-10-03 | T498 | lent to Boone to compare readings with the older unit that stays in the basement
+E0650 | 2025-10-03 | T692 | returned by Boone in good order, with the battery charged and the lens cap present as on the packing list
+E0651 | 2025-10-04 | T889 | lent to Farrow for a practice session with new volunteers in the seminar room downstairs
+E0652 | 2025-10-04 | T230 | lent to Adair for a survey of the southern field, working from the van with the spare battery
+E0653 | 2025-10-05 | T570 | returned by Gantry in good order, tested for a minute at the desk with nothing unusual to note
+E0654 | 2025-10-05 | T247 | returned by Adair in good order, tested for a minute at the desk with nothing unusual to note
+E0655 | 2025-10-06 | T931 | returned by Dunmore in good order, with the case and cable checked at the desk before it went back on the shelf
+E0656 | 2025-10-06 | T371 | lent to Castel to photograph the comet from the ridge above the car park
+E0657 | 2025-10-07 | T230 | returned by Adair in good order, wiped down, dried overnight and put back in its usual place
+E0658 | 2025-10-07 | T570 | lent to Castel for a practice session with new volunteers in the seminar room downstairs
+E0659 | 2025-10-07 | T977 | returned by Ekdahl in good order, with the serial plate read aloud and compared with the register
+E0660 | 2025-10-07 | T892 | lent to Castel for a survey of the southern field, working from the van with the spare battery
+E0661 | 2025-10-07 | T593 | returned by Farrow in good order, with the battery charged and the lens cap present as on the packing list
+E0662 | 2025-10-08 | T247 | lent to Castel for a class visit from the town school, with the teacher present the whole time
+E0663 | 2025-10-08 | T977 | lent to Farrow to photograph the comet from the ridge above the car park
+E0664 | 2025-10-09 | T593 | lent to Boone for a class visit from the town school, with the teacher present the whole time
+E0665 | 2025-10-09 | T692 | lent to Jarrow for a run of variable star work, weather permitting, from the west terrace
+E0666 | 2025-10-09 | T498 | returned by Boone in good order, with the case and cable checked at the desk before it went back on the shelf
+E0667 | 2025-10-09 | T777 | returned by Dunmore in good order, with the serial plate read aloud and compared with the register
+E0668 | 2025-10-09 | T917 | lent to Ekdahl to test a new mount in the workshop before the autumn programme is printed
+E0669 | 2025-10-09 | T324 | repaired by the maker, inspected and cleared for lending
+E0670 | 2025-10-10 | T570 | returned by Castel in good order, with the serial plate read aloud and compared with the register
+E0671 | 2025-10-11 | T247 | returned by Castel damaged: the housing is cracked near the grip
+E0672 | 2025-10-11 | T617 | lent to Holloway for a survey of the southern field, working from the van with the spare battery
+E0673 | 2025-10-11 | T931 | lent to Boone to photograph the comet from the ridge above the car park
+E0674 | 2025-10-12 | T570 | lent to Ekdahl for a practice session with new volunteers in the seminar room downstairs
+E0675 | 2025-10-12 | T692 | returned by Jarrow in good order, with the case and cable checked at the desk before it went back on the shelf
+E0676 | 2025-10-12 | T498 | lent to Dunmore for a practice session with new volunteers in the seminar room downstairs
+E0677 | 2025-10-12 | T324 | lent to Farrow for a practice session with new volunteers in the seminar room downstairs
+E0678 | 2025-10-13 | T174 | returned by Castel in good order, tested for a minute at the desk with nothing unusual to note
+E0679 | 2025-10-14 | T371 | returned by Castel in good order, with the battery charged and the lens cap present as on the packing list
+E0680 | 2025-10-15 | T777 | lent to Adair for a run of variable star work, weather permitting, from the west terrace
+E0681 | 2025-10-15 | T889 | returned by Farrow in good order, tested for a minute at the desk with nothing unusual to note
+E0682 | 2025-10-16 | T593 | returned by Boone in good order, with the battery charged and the lens cap present as on the packing list
+E0683 | 2025-10-16 | T570 | returned by Ekdahl in good order, with the battery charged and the lens cap present as on the packing list
+E0684 | 2025-10-16 | T977 | returned by Farrow in good order, with the case and cable checked at the desk before it went back on the shelf
+E0685 | 2025-10-16 | T889 | lent to Farrow to test a new mount in the workshop before the autumn programme is printed
+E0686 | 2025-10-16 | T230 | lent to Castel to test a new mount in the workshop before the autumn programme is printed
+E0687 | 2025-10-17 | T917 | returned by Ekdahl in good order, tested for a minute at the desk with nothing unusual to note
+E0688 | 2025-10-17 | T324 | returned by Farrow in good order, wiped down, dried overnight and put back in its usual place
+E0689 | 2025-10-18 | T230 | returned by Castel damaged: the connector is loose and cuts out
+E0690 | 2025-10-18 | T889 | returned by Farrow in good order, with the case and cable checked at the desk before it went back on the shelf
+E0691 | 2025-10-19 | T324 | lent to Holloway to photograph the comet from the ridge above the car park
+E0692 | 2025-10-19 | T498 | returned by Dunmore in good order, wiped down, dried overnight and put back in its usual place
+E0693 | 2025-10-19 | T777 | returned by Adair in good order, wiped down, dried overnight and put back in its usual place
+E0694 | 2025-10-19 | T174 | lent to Gantry for calibration work in the small dome while the main dome is being painted
+E0695 | 2025-10-20 | T889 | lent to Jarrow for a survey of the southern field, working from the van with the spare battery
+E0696 | 2025-10-20 | T570 | lent to Ekdahl for the open evening at the north dome, where about forty visitors were expected
+E0697 | 2025-10-21 | T892 | returned by Castel in good order, wiped down, dried overnight and put back in its usual place
+E0698 | 2025-10-21 | T593 | lent to Jarrow for the open evening at the north dome, where about forty visitors were expected
+E0699 | 2025-10-21 | T692 | lent to Jarrow for a practice session with new volunteers in the seminar room downstairs
+E0700 | 2025-10-22 | T371 | lent to Dunmore to test a new mount in the workshop before the autumn programme is printed
+E0701 | 2025-10-22 | T174 | returned by Gantry in good order, with the case and cable checked at the desk before it went back on the shelf
+E0702 | 2025-10-22 | T917 | lent to Adair for a class visit from the town school, with the teacher present the whole time
+E0703 | 2025-10-23 | T977 | lent to Adair to compare readings with the older unit that stays in the basement
+E0704 | 2025-10-23 | T570 | returned by Ekdahl in good order, tested for a minute at the desk with nothing unusual to note
+E0705 | 2025-10-23 | T931 | returned by Boone in good order, tested for a minute at the desk with nothing unusual to note
+E0706 | 2025-10-23 | T174 | lent to Ibsen for a practice session with new volunteers in the seminar room downstairs
+E0707 | 2025-10-24 | T617 | returned by Holloway in good order, with the serial plate read aloud and compared with the register
+E0708 | 2025-10-26 | T230 | repaired in the workshop, tested and cleared for lending
+E0709 | 2025-10-26 | T692 | returned by Jarrow in good order, wiped down, dried overnight and put back in its usual place
+E0710 | 2025-10-26 | T917 | returned by Adair in good order, tested for a minute at the desk with nothing unusual to note
+E0711 | 2025-10-27 | T324 | returned by Holloway damaged: the housing is cracked near the grip
+E0712 | 2025-10-27 | T247 | repaired in the workshop, tested and cleared for lending
+E0713 | 2025-10-27 | T498 | lent to Adair for a practice session with new volunteers in the seminar room downstairs
+E0714 | 2025-10-28 | T889 | returned by Jarrow in good order, tested for a minute at the desk with nothing unusual to note
+E0715 | 2025-10-28 | T230 | lent to Castel for a talk at the village hall, travelling in the padded transport box
+E0716 | 2025-10-28 | T777 | lent to Castel to compare readings with the older unit that stays in the basement
+E0717 | 2025-10-28 | T570 | lent to Dunmore for a class visit from the town school, with the teacher present the whole time
+E0718 | 2025-10-29 | T593 | returned by Jarrow in good order, with the battery charged and the lens cap present as on the packing list
+E0719 | 2025-10-29 | T892 | lent to Jarrow to photograph the comet from the ridge above the car park
+E0720 | 2025-10-29 | T174 | returned by Ibsen in good order, wiped down, dried overnight and put back in its usual place
+E0721 | 2025-10-30 | T917 | lent to Farrow for a class visit from the town school, with the teacher present the whole time
+E0722 | 2025-10-30 | T371 | returned by Dunmore in good order, with the battery charged and the lens cap present as on the packing list
+E0723 | 2025-10-31 | T692 | lent to Ibsen to photograph the comet from the ridge above the car park
+E0724 | 2025-11-01 | T617 | lent to Ibsen to photograph the comet from the ridge above the car park
+E0725 | 2025-11-01 | T931 | lent to Castel to photograph the comet from the ridge above the car park
+E0726 | 2025-11-02 | T371 | lent to Adair to test a new mount in the workshop before the autumn programme is printed
+E0727 | 2025-11-03 | T977 | returned by Adair in good order, tested for a minute at the desk with nothing unusual to note
+E0728 | 2025-11-03 | T777 | returned by Castel in good order, with the serial plate read aloud and compared with the register
+E0729 | 2025-11-04 | T498 | returned by Adair in good order, with the case and cable checked at the desk before it went back on the shelf
+E0730 | 2025-11-04 | T247 | lent to Castel for a class visit from the town school, with the teacher present the whole time
+E0731 | 2025-11-04 | T174 | lent to Farrow for a talk at the village hall, travelling in the padded transport box
+E0732 | 2025-11-06 | T977 | lent to Castel for a practice session with new volunteers in the seminar room downstairs
+E0733 | 2025-11-06 | T247 | returned by Castel in good order, tested for a minute at the desk with nothing unusual to note
+E0734 | 2025-11-06 | T889 | lent to Boone for a survey of the southern field, working from the van with the spare battery
+E0735 | 2025-11-06 | T498 | lent to Gantry for a survey of the southern field, working from the van with the spare battery
+E0736 | 2025-11-07 | T371 | returned by Adair in good order, with the serial plate read aloud and compared with the register
+E0737 | 2025-11-07 | T593 | lent to Jarrow for a practice session with new volunteers in the seminar room downstairs
+E0738 | 2025-11-08 | T892 | returned by Jarrow in good order, wiped down, dried overnight and put back in its usual place
+E0739 | 2025-11-08 | T917 | returned by Farrow in good order, with the serial plate read aloud and compared with the register
+E0740 | 2025-11-09 | T917 | lent to Holloway for a run of variable star work, weather permitting, from the west terrace
+E0741 | 2025-11-09 | T230 | returned by Castel in good order, wiped down, dried overnight and put back in its usual place
+E0742 | 2025-11-09 | T247 | lent to Castel to test a new mount in the workshop before the autumn programme is printed
+E0743 | 2025-11-09 | T617 | returned by Ibsen in good order, wiped down, dried overnight and put back in its usual place
+E0744 | 2025-11-09 | T371 | lent to Boone for a class visit from the town school, with the teacher present the whole time
+E0745 | 2025-11-09 | T931 | returned by Castel in good order, tested for a minute at the desk with nothing unusual to note
+E0746 | 2025-11-10 | T174 | returned by Farrow in good order, tested for a minute at the desk with nothing unusual to note
+E0747 | 2025-11-10 | T324 | repaired in the workshop, tested and cleared for lending
+E0748 | 2025-11-11 | T570 | returned by Dunmore in good order, tested for a minute at the desk with nothing unusual to note
+E0749 | 2025-11-11 | T174 | lent to Boone to compare readings with the older unit that stays in the basement
+E0750 | 2025-11-11 | T692 | returned by Ibsen in good order, wiped down, dried overnight and put back in its usual place
+E0751 | 2025-11-11 | T230 | lent to Boone for a practice session with new volunteers in the seminar room downstairs
+E0752 | 2025-11-11 | T777 | lent to Castel to photograph the comet from the ridge above the car park
+E0753 | 2025-11-12 | T617 | lent to Adair for a class visit from the town school, with the teacher present the whole time
+E0754 | 2025-11-13 | T692 | lent to Adair for the open evening at the north dome, where about forty visitors were expected
+E0755 | 2025-11-14 | T498 | returned by Gantry in good order, wiped down, dried overnight and put back in its usual place
+E0756 | 2025-11-14 | T892 | lent to Jarrow for a survey of the southern field, working from the van with the spare battery
+E0757 | 2025-11-14 | T889 | returned by Boone in good order, with the serial plate read aloud and compared with the register
+E0758 | 2025-11-14 | T324 | lent to Adair for a practice session with new volunteers in the seminar room downstairs
+E0759 | 2025-11-16 | T617 | returned by Adair in good order, with the case and cable checked at the desk before it went back on the shelf
+E0760 | 2025-11-16 | T247 | returned by Castel in good order, wiped down, dried overnight and put back in its usual place
+E0761 | 2025-11-17 | T570 | lent to Ekdahl to test a new mount in the workshop before the autumn programme is printed
+E0762 | 2025-11-17 | T371 | returned by Boone in good order, with the serial plate read aloud and compared with the register
+E0763 | 2025-11-17 | T977 | returned by Castel in good order, with the serial plate read aloud and compared with the register
+E0764 | 2025-11-18 | T777 | returned by Castel in good order, tested for a minute at the desk with nothing unusual to note
+E0765 | 2025-11-18 | T371 | lent to Boone to compare readings with the older unit that stays in the basement
+E0766 | 2025-11-18 | T617 | lent to Holloway for a talk at the village hall, travelling in the padded transport box
+E0767 | 2025-11-18 | T931 | lent to Castel for a run of variable star work, weather permitting, from the west terrace
+E0768 | 2025-11-18 | T230 | returned by Boone in good order, with the serial plate read aloud and compared with the register
+E0769 | 2025-11-19 | T777 | lent to Boone for a practice session with new volunteers in the seminar room downstairs
+E0770 | 2025-11-20 | T498 | lent to Jarrow for a practice session with new volunteers in the seminar room downstairs
+E0771 | 2025-11-20 | T593 | returned by Jarrow in good order, wiped down, dried overnight and put back in its usual place
+E0772 | 2025-11-20 | T230 | lent to Dunmore for a talk at the village hall, travelling in the padded transport box
+E0773 | 2025-11-21 | T174 | returned by Boone in good order, wiped down, dried overnight and put back in its usual place
+E0774 | 2025-11-22 | T917 | returned by Holloway in good order, with the serial plate read aloud and compared with the register
+E0775 | 2025-11-22 | T617 | returned by Holloway in good order, wiped down, dried overnight and put back in its usual place
+E0776 | 2025-11-23 | T174 | lent to Ekdahl to compare readings with the older unit that stays in the basement
+E0777 | 2025-11-23 | T889 | lent to Jarrow for the open evening at the north dome, where about forty visitors were expected
+E0778 | 2025-11-23 | T931 | returned by Castel in good order, tested for a minute at the desk with nothing unusual to note
+E0779 | 2025-11-23 | T892 | returned by Jarrow in good order, with the case and cable checked at the desk before it went back on the shelf
+E0780 | 2025-11-24 | T892 | lent to Adair to compare readings with the older unit that stays in the basement
+E0781 | 2025-11-24 | T977 | lent to Jarrow to photograph the comet from the ridge above the car park
+E0782 | 2025-11-24 | T570 | returned by Ekdahl in good order, with the case and cable checked at the desk before it went back on the shelf
+E0783 | 2025-11-25 | T247 | lent to Castel for a practice session with new volunteers in the seminar room downstairs
+E0784 | 2025-11-25 | T617 | lent to Ibsen for a practice session with new volunteers in the seminar room downstairs
+E0785 | 2025-11-26 | T777 | returned by Boone in good order, tested for a minute at the desk with nothing unusual to note
+E0786 | 2025-11-26 | T892 | returned by Adair in good order, with the serial plate read aloud and compared with the register
+E0787 | 2025-11-27 | T593 | lent to Ibsen for a class visit from the town school, with the teacher present the whole time
+E0788 | 2025-11-27 | T692 | returned by Adair in good order, tested for a minute at the desk with nothing unusual to note
+E0789 | 2025-11-27 | T324 | returned by Adair in good order, with the case and cable checked at the desk before it went back on the shelf
+E0790 | 2025-11-27 | T889 | returned by Jarrow damaged: the connector is loose and cuts out
+E0791 | 2025-11-28 | T692 | lent to Gantry for the open evening at the north dome, where about forty visitors were expected
+E0792 | 2025-11-28 | T917 | lent to Boone for a talk at the village hall, travelling in the padded transport box
+E0793 | 2025-11-28 | T977 | returned by Jarrow in good order, with the case and cable checked at the desk before it went back on the shelf
+E0794 | 2025-11-28 | T371 | returned by Boone in good order, with the case and cable checked at the desk before it went back on the shelf
+E0795 | 2025-11-29 | T617 | returned by Ibsen in good order, with the case and cable checked at the desk before it went back on the shelf
+E0796 | 2025-11-29 | T247 | returned by Castel in good order, with the serial plate read aloud and compared with the register
+E0797 | 2025-11-29 | T777 | lent to Boone to test a new mount in the workshop before the autumn programme is printed
+E0798 | 2025-11-30 | T931 | lent to Castel for calibration work in the small dome while the main dome is being painted
+E0799 | 2025-11-30 | T371 | lent to Dunmore for a class visit from the town school, with the teacher present the whole time
+E0800 | 2025-12-01 | T892 | lent to Gantry to test a new mount in the workshop before the autumn programme is printed
+E0801 | 2025-12-01 | T977 | lent to Farrow to photograph the comet from the ridge above the car park
+E0802 | 2025-12-01 | T889 | lent to Jarrow to photograph the comet from the ridge above the car park
+E0803 | 2025-12-01 | T692 | returned by Gantry in good order, with the battery charged and the lens cap present as on the packing list
+E0804 | 2025-12-02 | T230 | returned by Dunmore in good order, with the serial plate read aloud and compared with the register
+E0805 | 2025-12-02 | T324 | lent to Dunmore for a class visit from the town school, with the teacher present the whole time
+E0806 | 2025-12-02 | T174 | returned by Ekdahl in good order, with the serial plate read aloud and compared with the register
+E0807 | 2025-12-02 | T570 | lent to Adair to compare readings with the older unit that stays in the basement
+E0808 | 2025-12-04 | T498 | returned by Jarrow in good order, tested for a minute at the desk with nothing unusual to note
+E0809 | 2025-12-04 | T174 | lent to Adair for a talk at the village hall, travelling in the padded transport box
+E0810 | 2025-12-05 | T593 | returned by Ibsen in good order, with the battery charged and the lens cap present as on the packing list
+E0811 | 2025-12-05 | T692 | lent to Jarrow for a class visit from the town school, with the teacher present the whole time
+E0812 | 2025-12-05 | T247 | lent to Dunmore for a practice session with new volunteers in the seminar room downstairs
+E0813 | 2025-12-06 | T892 | returned by Gantry in good order, with the case and cable checked at the desk before it went back on the shelf
+E0814 | 2025-12-07 | T230 | lent to Castel for the open evening at the north dome, where about forty visitors were expected
+E0815 | 2025-12-07 | T617 | lent to Dunmore for a run of variable star work, weather permitting, from the west terrace
+E0816 | 2025-12-07 | T892 | lent to Castel for a talk at the village hall, travelling in the padded transport box
+E0817 | 2025-12-08 | T931 | returned by Castel in good order, with the case and cable checked at the desk before it went back on the shelf
+E0818 | 2025-12-08 | T917 | returned by Boone in good order, with the serial plate read aloud and compared with the register
+E0819 | 2025-12-09 | T498 | lent to Castel to compare readings with the older unit that stays in the basement
+E0820 | 2025-12-09 | T570 | returned by Adair damaged: the connector is loose and cuts out
+E0821 | 2025-12-09 | T777 | returned by Boone in good order, with the battery charged and the lens cap present as on the packing list
+E0822 | 2025-12-11 | T977 | returned by Farrow in good order, with the battery charged and the lens cap present as on the packing list
+E0823 | 2025-12-12 | T230 | returned by Castel in good order, tested for a minute at the desk with nothing unusual to note
+E0824 | 2025-12-12 | T777 | lent to Castel to compare readings with the older unit that stays in the basement
+E0825 | 2025-12-12 | T593 | lent to Jarrow for a survey of the southern field, working from the van with the spare battery
+E0826 | 2025-12-12 | T324 | returned by Dunmore in good order, with the case and cable checked at the desk before it went back on the shelf
+E0827 | 2025-12-13 | T371 | returned by Dunmore in good order, wiped down, dried overnight and put back in its usual place
+E0828 | 2025-12-14 | T247 | returned by Dunmore in good order, with the serial plate read aloud and compared with the register
+E0829 | 2025-12-15 | T777 | returned by Castel in good order, with the battery charged and the lens cap present as on the packing list
+E0830 | 2025-12-15 | T617 | returned by Dunmore in good order, with the case and cable checked at the desk before it went back on the shelf
+E0831 | 2025-12-15 | T174 | returned by Adair in good order, with the serial plate read aloud and compared with the register
+E0832 | 2025-12-15 | T977 | lent to Holloway for a survey of the southern field, working from the van with the spare battery
+E0833 | 2025-12-15 | T889 | returned by Jarrow in good order, tested for a minute at the desk with nothing unusual to note
+E0834 | 2025-12-15 | T892 | returned by Castel in good order, with the case and cable checked at the desk before it went back on the shelf
+E0835 | 2025-12-16 | T917 | lent to Castel to compare readings with the older unit that stays in the basement
+E0836 | 2025-12-16 | T931 | lent to Boone for a practice session with new volunteers in the seminar room downstairs
+E0837 | 2025-12-17 | T593 | returned by Jarrow damaged: the focus ring no longer turns
+E0838 | 2025-12-18 | T371 | lent to Dunmore for the open evening at the north dome, where about forty visitors were expected
+E0839 | 2025-12-19 | T692 | returned by Jarrow in good order, with the serial plate read aloud and compared with the register
+E0840 | 2025-12-21 | T498 | returned by Castel in good order, with the case and cable checked at the desk before it went back on the shelf
+E0841 | 2025-12-22 | T371 | returned by Dunmore in good order, with the battery charged and the lens cap present as on the packing list
+E0842 | 2025-12-22 | T977 | returned by Holloway in good order, with the serial plate read aloud and compared with the register
+E0843 | 2025-12-23 | T570 | repaired in the workshop, tested and cleared for lending
+E0844 | 2025-12-23 | T593 | repaired in the workshop, tested and cleared for lending
+E0845 | 2025-12-26 | T917 | returned by Castel in good order, with the battery charged and the lens cap present as on the packing list
+E0846 | 2025-12-29 | T931 | returned by Boone in good order, with the case and cable checked at the desk before it went back on the shelf
