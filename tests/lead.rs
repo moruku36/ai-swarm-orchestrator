@@ -162,7 +162,7 @@ fn a_run_without_a_check_says_so() {
     let mut lab = Lab::new(&Manifest::from_json(&m.to_string()).unwrap());
     let mut adapter = lab.adapter();
     assert_eq!(lab.drive(&mut adapter), COMPLETED);
-    assert!(lab.state().check.is_none());
+    assert!(lab.state().checks.is_empty());
     assert!(lab.report().contains("The answer is unchecked."));
 }
 
@@ -430,14 +430,164 @@ fn workers_cannot_use_up_what_the_lead_needs() {
 }
 
 #[test]
-fn an_answer_without_a_valid_check_does_not_complete_the_run() {
-    for (fault, status) in [(Fault::NoEvidence, BLOCKED), (Fault::Fail, FAILED)] {
+fn a_check_that_gives_nothing_waits_for_the_owner() {
+    for (fault, attempts, kind) in [
+        (Fault::NoEvidence, 2, BlockKind::MissingEvidence),
+        (Fault::Fail, 1, BlockKind::AttemptFailed),
+    ] {
         let mut lab = Lab::new(&with(&[]));
-        let mut adapter = (1..=2).fold(lab.adapter(), |a, n| a.with_fault("lead-check", n, fault));
-        assert_eq!(lab.drive(&mut adapter), status);
+        let mut adapter =
+            (1..=attempts).fold(lab.adapter(), |a, n| a.with_fault("lead-check", n, fault));
+        assert_eq!(lab.drive(&mut adapter), BLOCKED);
+        let block = lab.state().tasks["lead-check"].block.clone().unwrap();
+        assert_eq!(block.0, kind);
         let report = lab.report();
         assert!(report.contains("[simulated] lead-2 produced"));
         assert!(report.contains("The answer is unchecked."), "{report}");
+
+        // The answer is not asked for again.
+        let retry = Resolution::Retry;
+        lab.ledger
+            .resolve("r", "lead-check", retry, "owner", "try again")
+            .unwrap();
+        let mut adapter = lab.adapter();
+        assert_eq!(lab.drive(&mut adapter), COMPLETED);
+        assert_eq!(adapter.dispatched(), ["lead-check"]);
+        assert!(!lab.report().contains("unchecked"));
+    }
+}
+
+#[test]
+fn the_owner_may_give_up_on_a_failed_check() {
+    let mut lab = Lab::new(&with(&[]));
+    let mut adapter = lab.adapter().with_fault("lead-check", 1, Fault::Fail);
+    assert_eq!(lab.drive(&mut adapter), BLOCKED);
+    lab.ledger.request_cancel("r", "owner", "enough").unwrap();
+    let state = lab.state();
+    assert_eq!(state.status(), RunStatus::Cancelled);
+    assert!(lab.report().contains("[simulated] lead-2 produced"));
+}
+
+fn split(changes: &[(&str, Value)]) -> Manifest {
+    let mut m = value();
+    m["lead"]["check_tasks"] = json!(2);
+    for (pointer, new) in changes {
+        *m.pointer_mut(pointer).unwrap() = new.clone();
+    }
+    Manifest::from_json(&m.to_string()).unwrap()
+}
+
+#[test]
+fn several_checks_share_the_sources() {
+    let mut lab = Lab::new(&split(&[]));
+    let mut adapter = lab.adapter();
+    assert_eq!(lab.drive(&mut adapter), COMPLETED);
+    let state = lab.state();
+    assert_eq!(state.checks, ["lead-check-1", "lead-check-2"]);
+    for (id, source) in [("lead-check-1", "doc:a"), ("lead-check-2", "doc:b")] {
+        let spec = state.spec(id).unwrap();
+        assert_eq!(spec.sources, Some(vec![source.to_string()]));
+        assert_eq!(spec.depends_on, ["lead-2"]);
+        // One checker also takes the claims that rest on workers' notes only.
+        assert_eq!(spec.output.contains("`artifact:`"), id == "lead-check-1");
+    }
+    let report = lab.report();
+    let (checks, tasks) = (
+        report.find("## Independent check").unwrap(),
+        report.find("## Tasks").unwrap(),
+    );
+    for id in ["lead-check-1", "lead-check-2"] {
+        let produced = format!("[simulated] {id} produced");
+        assert_eq!(report.matches(&produced).count(), 1, "{report}");
+        assert!((checks..tasks).contains(&report.find(&produced).unwrap()));
+    }
+}
+
+#[test]
+fn one_failed_check_leaves_the_others_standing() {
+    let mut lab = Lab::new(&split(&[]));
+    let mut adapter = lab.adapter().with_fault("lead-check-1", 1, Fault::Fail);
+    assert_eq!(lab.drive(&mut adapter), BLOCKED);
+    assert_eq!(lab.state().tasks["lead-check-2"].state, TaskState::Accepted);
+    let report = lab.report();
+    assert!(report.contains("[simulated] lead-check-2 produced"));
+    let missing = "`lead-check-1` is Blocked. Its part of the answer is unchecked.";
+    assert!(report.contains(missing), "{report}");
+}
+
+#[test]
+fn a_repeated_check_leaves_room_for_the_others() {
+    // One worker at a time. Two workers hold or use 100 each, so 200 is left:
+    // a first try of each check, but no second one before both have started.
+    let mut lab = Lab::new(&split(&[
+        ("/budget/max_concurrent_workers", json!(1)),
+        ("/budget/max_total_tokens", json!(500)),
+    ]));
+    let mut adapter = (1..=2).fold(lab.adapter(), |a, n| {
+        a.with_fault("read-1", n, Fault::UnknownUsage)
+            .with_fault("read-2", n, Fault::UnknownUsage)
+            .with_fault("lead-check-1", n, Fault::UnknownUsage)
+    });
+    let _ = lab.drive(&mut adapter);
+    let state = lab.state();
+    assert_eq!(state.tasks["lead-check-2"].state, TaskState::Accepted);
+    assert!(state.exposure().tokens <= 500);
+}
+
+#[test]
+fn split_checks_need_less_room_per_task() {
+    // Each source takes 22 tokens to read twice, so both need more than 30.
+    let limit = ("/lead/final_check/max_tokens", json!(30));
+    let texts = TEXTS.map(|(_, text)| text.to_string());
+    let whole = Lab::empty()
+        .ledger
+        .create_run(&with(std::slice::from_ref(&limit)), &texts);
+    assert!(whole.is_err());
+    Lab::empty()
+        .ledger
+        .create_run(&split(&[limit]), &texts)
+        .unwrap();
+}
+
+#[test]
+fn events_of_older_runs_still_replay() {
+    let one = json!({"id": "x-check", "role": "r", "depends_on": ["x-1"], "adapter": "mock", "output": "o"});
+    for (check, count) in [(one, 1), (Value::Null, 0)] {
+        let old =
+            json!({"type": "answer_accepted", "task": "x-1", "artifact": "a", "check": check});
+        let Event::AnswerAccepted { checks, .. } = serde_json::from_value(old).unwrap() else {
+            panic!()
+        };
+        assert_eq!(checks.len(), count);
+    }
+    let old = r#"{"type":"attempt_failed","task":"t","fence":1,"reason":"r","usage":null}"#;
+    let event: Event = serde_json::from_str(old).unwrap();
+    assert!(matches!(
+        event,
+        Event::AttemptFailed {
+            owner_decides: false,
+            ..
+        }
+    ));
+    assert_eq!(serde_json::to_string(&event).unwrap(), old);
+}
+
+#[test]
+fn the_number_of_checks_is_part_of_the_scope() {
+    let hash = |m: &Manifest| m.scope_hash().unwrap();
+    let mut one = value();
+    one["lead"]["check_tasks"] = json!(1);
+    let one = Manifest::from_json(&one.to_string()).unwrap();
+    // Writing down the default keeps the hash of earlier manifests.
+    assert_eq!(hash(&one), hash(&with(&[])));
+    assert_ne!(hash(&split(&[])), hash(&one));
+
+    let mut none = value();
+    none["lead"].as_object_mut().unwrap().remove("final_check");
+    for (mut m, n) in [(value(), 0), (value(), 3), (none, 2)] {
+        m["lead"]["check_tasks"] = json!(n);
+        let error = Manifest::from_json(&m.to_string()).unwrap_err().to_string();
+        assert!(error.contains("lead.check_tasks"), "{error}");
     }
 }
 
@@ -483,7 +633,13 @@ fn eventful(lab: &Lab) -> MockAdapter {
 
 #[test]
 fn a_led_run_survives_a_crash_at_every_event() {
-    let mut lab = Lab::new(&with(&[]));
+    for manifest in [with(&[]), split(&[])] {
+        crash_at_every_event(&manifest);
+    }
+}
+
+fn crash_at_every_event(manifest: &Manifest) {
+    let mut lab = Lab::new(manifest);
     let mut adapter = eventful(&lab);
     assert_eq!(lab.drive(&mut adapter), COMPLETED);
     let full = lab.ledger.events("r").unwrap().len();

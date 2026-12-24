@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::manifest::{
     CLAUDE_ADAPTER, LOUNGE_ADAPTER, Lead, Manifest, TaskLimits, TaskSpec, Usage, all_unique,
-    stages, valid_id,
+    estimate_tokens, stages, valid_id,
 };
 use crate::state::{RunState, TaskState};
 use crate::verifier::{self, WorkerOutput};
@@ -83,32 +83,90 @@ impl Lead {
         }
     }
 
-    /// Reads the lead's answer against the sources, without having helped to
-    /// write it.
-    pub fn check_task(&self, turn: &str) -> Option<TaskSpec> {
-        Some(TaskSpec {
-            id: format!("{}-check", self.id),
+    /// Tasks that read the lead's answer against the sources, without having
+    /// helped to write it. Several tasks each get a part of the sources.
+    pub fn checks(
+        &self,
+        turn: &str,
+        sources: &[String],
+        snapshots: &BTreeMap<String, String>,
+    ) -> Vec<TaskSpec> {
+        let Some(limits) = self.final_check else {
+            return Vec::new();
+        };
+        let task = |id: String, sources, output: String| TaskSpec {
+            id,
             role: "independent checker who did not write the answer".into(),
             depends_on: vec![turn.into()],
             adapter: self.workers.adapter.clone(),
-            sources: None,
-            output: "a check of the final answer given as the dependency: one claim for each of \
-                     its claims, starting with SUPPORTED, CONTRADICTED or NOT SHOWN and quoting \
-                     the passage that decides it, then one claim starting with MISSED for each \
-                     important point it leaves out"
-                .into(),
-            limits: self.final_check?,
+            sources,
+            output,
+            limits,
             exclusive_resources: Vec::new(),
-        })
+        };
+        if self.check_tasks == 1 {
+            let output = "a check of the final answer given as the dependency: one claim for each of \
+                          its claims, starting with SUPPORTED, CONTRADICTED or NOT SHOWN and quoting \
+                          the passage that decides it, then one claim starting with MISSED for each \
+                          important point it leaves out";
+            return vec![task(format!("{}-check", self.id), None, output.into())];
+        }
+        let parts = split(sources, snapshots, self.check_tasks as usize);
+        let numbered = parts.into_iter().zip(1..);
+        numbered
+            .map(|(part, n)| {
+                // Claims without a source of the run would otherwise be nobody's.
+                let rest = if n == 1 {
+                    " Also judge the claims that cite only `artifact:` ids."
+                } else {
+                    ""
+                };
+                let output = format!(
+                    "a check of the final answer given as the dependency, for your sources only; \
+                     other workers check the rest. Give one claim for each of its claims that cites \
+                     a source you have, starting with SUPPORTED, CONTRADICTED or NOT SHOWN and \
+                     quoting the passage that decides it. If that claim also cites other sources, \
+                     judge only the part about yours.{rest} Then give at most three claims starting \
+                     with MISSED, for the most important points of your sources that the answer \
+                     leaves out. Use at most three sentences per claim"
+                );
+                task(format!("{}-check-{n}", self.id), Some(part), output)
+            })
+            .collect()
     }
 
     /// Budget that workers may not use, so that the lead can always answer
-    /// after them and the answer can be checked.
+    /// after them and the answer can be checked. The revisions of the checks
+    /// share the room of one check per round.
     pub fn reserve(&self, review_rounds: u32) -> Usage {
-        let check = self.final_check.unwrap_or_default().as_usage();
-        let once = self.turn_limits().as_usage().plus(check);
-        (0..=review_rounds).fold(Usage::default(), |sum, _| sum.plus(once))
+        let turns = (0..=review_rounds).map(|_| self.turn_limits());
+        let checks = (0..self.check_tasks + review_rounds).filter_map(|_| self.final_check);
+        turns
+            .chain(checks)
+            .fold(Usage::default(), |sum, l| sum.plus(l.as_usage()))
     }
+}
+
+/// Shares the sources out in parts of similar length, largest source first.
+fn split(
+    sources: &[String],
+    snapshots: &BTreeMap<String, String>,
+    parts: usize,
+) -> Vec<Vec<String>> {
+    let size = |s: &String| snapshots.get(s).map_or(0, |text| estimate_tokens(text));
+    let mut largest_first: Vec<&String> = sources.iter().collect();
+    largest_first.sort_by_key(|s| std::cmp::Reverse(size(s)));
+    let mut shares = vec![(0, Vec::new()); parts];
+    for source in largest_first {
+        let least = shares
+            .iter_mut()
+            .min_by_key(|(tokens, part): &&mut (u64, Vec<String>)| (*tokens, part.len()));
+        if let Some((tokens, part)) = least {
+            *tokens += size(source);
+            part.push(source.clone());
+        }
+    }
+    shares.into_iter().map(|(_, part)| part).collect()
 }
 
 impl RunState {
@@ -141,7 +199,7 @@ impl RunState {
     fn planned(&self) -> impl Iterator<Item = &TaskSpec> {
         self.specs
             .iter()
-            .filter(|s| !self.turns.contains(&s.id) && self.check.as_ref() != Some(&s.id))
+            .filter(|s| !self.turns.contains(&s.id) && !self.checks.contains(&s.id))
     }
 
     pub fn brief(&self) -> Option<Brief> {
@@ -276,4 +334,25 @@ pub fn specs(manifest: &Manifest, tasks: &[PlannedTask]) -> Vec<TaskSpec> {
         exclusive_resources: Vec::new(),
     };
     tasks.iter().map(spec).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_sources_into_parts_of_similar_length() {
+        let texts: BTreeMap<String, String> =
+            [("a", 29), ("b", 57), ("c", 34), ("d", 32), ("e", 33)]
+                .map(|(id, kilobytes)| (id.into(), "x".repeat(kilobytes * 1000)))
+                .into();
+        let sources: Vec<String> = texts.keys().cloned().collect();
+        assert_eq!(
+            split(&sources, &texts, 3),
+            [vec!["b"], vec!["c", "a"], vec!["e", "d"]]
+        );
+        // Without text to measure, every part still gets a source.
+        let parts = split(&sources, &BTreeMap::new(), 5);
+        assert!(parts.iter().all(|p| p.len() == 1));
+    }
 }

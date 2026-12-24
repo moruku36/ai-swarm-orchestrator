@@ -99,6 +99,8 @@ Approval works as in every live run: you approve the hash of the manifest once. 
 - If a worker's result is unknown or it overspent, the run stops for you. If every task failed outright, the run fails, because asking Dots again would not repair an outage.
 - Each decision by Dots can take hours. You can stop the program and continue later with the same command.
 - The check at the end is advice from another AI, not proof. Read it together with the answer.
+- With long sources, add `"check_tasks": 3` to `lead`. The sources are then divided among three checkers, each with the limits of `final_check`. No checker sees all sources, so a claim that compares sources is judged only in parts.
+- If a check fails, the answer is kept and the run waits for you. `swarm resolve <run> <task> --action retry --note "..."` repeats only that check.
 - Dots works only from the sources in the manifest. It cannot add new ones during a run.
 - Without `final_check`, the report says that the answer is unchecked.
 

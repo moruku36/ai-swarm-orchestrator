@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::manifest::{Manifest, TaskSpec, Usage};
 
@@ -63,11 +63,13 @@ pub enum Event {
         tasks: Vec<TaskSpec>,
         next: Box<TaskSpec>,
     },
-    /// The lead gave the final answer, which `check` then examines.
+    /// The lead gave the final answer, which `checks` then examine.
     AnswerAccepted {
         task: String,
         artifact: String,
-        check: Option<Box<TaskSpec>>,
+        /// Older runs recorded one task or none, under the name `check`.
+        #[serde(default, alias = "check", deserialize_with = "one_or_many")]
+        checks: Vec<TaskSpec>,
     },
     RevisionRequested {
         task: String,
@@ -93,6 +95,9 @@ pub enum Event {
         fence: u64,
         reason: String,
         usage: Option<Usage>,
+        /// The task blocks instead of failing, so the owner can have it retried.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        owner_decides: bool,
     },
     CancelRequested {
         actor: String,
@@ -108,6 +113,19 @@ pub enum Event {
         fence: u64,
         usage: Option<Usage>,
     },
+}
+
+fn one_or_many<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<TaskSpec>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Checks {
+        Many(Vec<TaskSpec>),
+        One(Option<Box<TaskSpec>>),
+    }
+    Ok(match Checks::deserialize(from)? {
+        Checks::Many(tasks) => tasks,
+        Checks::One(task) => task.map(|t| *t).into_iter().collect(),
+    })
 }
 
 /// Permission to run one attempt. The fence increases with every claim in a
@@ -141,6 +159,8 @@ pub enum BlockKind {
     InvalidDecision,
     Budget,
     UsageOverrun,
+    /// The attempt ended without a result, and the run is worth keeping.
+    AttemptFailed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

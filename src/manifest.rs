@@ -185,9 +185,20 @@ pub struct Lead {
     /// How often it may ask for work before it must answer.
     pub max_plans: u32,
     pub workers: Workers,
-    /// Limits of a worker that checks the final answer. Absent: no check.
+    /// Limits of each task that checks the final answer. Absent: no check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub final_check: Option<TaskLimits>,
+    /// How many tasks share that check, each reading its part of the sources.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub check_tasks: u32,
+}
+
+fn one() -> u32 {
+    1
+}
+
+fn is_one(n: &u32) -> bool {
+    *n == 1
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -399,7 +410,7 @@ impl Manifest {
             let workers = (0..lead.workers.max_tasks).map(|_| lead.workers.limits);
             return turns
                 .chain(workers)
-                .chain(lead.final_check)
+                .chain((0..lead.check_tasks).filter_map(|_| lead.final_check))
                 .fold(Usage::default(), |sum, l| sum.plus(l.as_usage()));
         }
         let solo = self.solo_first.iter();
@@ -524,6 +535,15 @@ impl Manifest {
         require(
             self.tasks.is_empty() && self.solo_first.is_none(),
             "a run with a lead must have empty tasks and no solo_first; the lead decides".into(),
+        );
+        let parts = if lead.final_check.is_some() {
+            self.sources.len()
+        } else {
+            1
+        };
+        require(
+            (1..=parts).contains(&(lead.check_tasks as usize)),
+            "lead.check_tasks must be 1, or up to the number of sources with a final_check".into(),
         );
         let least = lead.reserve(self.budget.max_review_rounds);
         let least = least.plus(lead.turn_limits().as_usage());
@@ -779,7 +799,7 @@ pub fn stages(tasks: &[TaskSpec]) -> std::result::Result<Vec<Vec<String>>, Vec<S
 }
 
 /// Rough on purpose: about four ASCII characters or one other character each.
-fn estimate_tokens(text: &str) -> u64 {
+pub(crate) fn estimate_tokens(text: &str) -> u64 {
     let ascii = text.bytes().filter(u8::is_ascii).count() as u64;
     ascii.div_ceil(4) + text.chars().filter(|c| !c.is_ascii()).count() as u64
 }

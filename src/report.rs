@@ -127,8 +127,15 @@ impl PlanReport {
                 l.workers.adapter,
                 l.workers.limits.as_usage(),
                 match l.final_check {
-                    Some(limits) => format!(
+                    Some(limits) if l.check_tasks == 1 => format!(
                         "{} checks the answer, at most {}",
+                        l.workers.adapter,
+                        limits.as_usage()
+                    ),
+                    Some(limits) => format!(
+                        "{} tasks by {} check the answer, each against its part of the sources \
+                         and at most {}",
+                        l.check_tasks,
                         l.workers.adapter,
                         limits.as_usage()
                     ),
@@ -171,8 +178,8 @@ pub struct RunReport {
     pub led: bool,
     /// The task whose output is the answer to the goal, once a lead gave it.
     pub answer_task: Option<String>,
-    /// The task that checked that answer.
-    pub check_task: Option<String>,
+    /// The tasks that check that answer.
+    pub check_tasks: Vec<String>,
     pub goal: String,
     pub scope_hash: String,
     pub cancel_reason: Option<String>,
@@ -273,7 +280,7 @@ impl RunReport {
             via_lounge: state.manifest.routing.lounge.is_some(),
             led: state.manifest.lead.is_some(),
             answer_task: state.answer.clone(),
-            check_task: state.check.clone(),
+            check_tasks: state.checks.clone(),
             goal: state.manifest.goal.clone(),
             scope_hash: state.scope_hash.clone(),
             cancel_reason: state.cancel_reason.clone(),
@@ -383,9 +390,8 @@ impl RunReport {
             if let Some(decision) = &t.decision {
                 let _ = writeln!(out, "- Decision: {}", clean(decision));
             }
-            let shown_above = [&self.answer_task, &self.check_task]
-                .iter()
-                .any(|id| id.as_ref() == Some(&t.id));
+            let shown_above =
+                self.answer_task.as_ref() == Some(&t.id) || self.check_tasks.contains(&t.id);
             if let Some(output) = t.output.as_ref().filter(|_| !shown_above) {
                 write_output(&mut out, output);
             }
@@ -393,27 +399,38 @@ impl RunReport {
         out
     }
 
-    /// The answer and its check come first; the tasks show how it was reached.
+    /// The answer and its checks come first; the tasks show how it was reached.
     fn write_answer(&self, out: &mut String) {
-        let find = |id: &Option<String>| self.tasks.iter().find(|t| Some(&t.id) == id.as_ref());
+        let answer = self
+            .tasks
+            .iter()
+            .find(|t| Some(&t.id) == self.answer_task.as_ref());
         out.push_str("\n## Answer\n\n");
-        match find(&self.answer_task).and_then(|t| t.output.as_ref()) {
+        match answer.and_then(|t| t.output.as_ref()) {
             Some(answer) => write_output(out, answer),
             None => out.push_str("The lead has not given an answer.\n"),
         }
         out.push_str("\n## Independent check of the answer\n\n");
-        match find(&self.check_task) {
-            Some(TaskReport {
-                output: Some(check),
-                ..
-            }) => write_output(out, check),
-            Some(t) => {
+        if self.answer_task.is_none() {
+            out.push_str("There is nothing to check yet.\n");
+        } else if self.check_tasks.is_empty() {
+            out.push_str("Not part of this run. The answer is unchecked.\n");
+        }
+        for id in &self.check_tasks {
+            let Some(t) = self.tasks.iter().find(|t| t.id == *id) else {
+                continue;
+            };
+            if let Some(check) = &t.output {
+                write_output(out, check);
+            } else if self.check_tasks.len() == 1 {
                 let _ = writeln!(out, "Not finished: {:?}. The answer is unchecked.", t.state);
+            } else {
+                let _ = writeln!(
+                    out,
+                    "- Not finished: `{id}` is {:?}. Its part of the answer is unchecked.",
+                    t.state
+                );
             }
-            None if self.answer_task.is_some() => {
-                out.push_str("Not part of this run. The answer is unchecked.\n");
-            }
-            None => out.push_str("There is nothing to check yet.\n"),
         }
     }
 }
