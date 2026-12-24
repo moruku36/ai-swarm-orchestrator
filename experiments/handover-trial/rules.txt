@@ -1,0 +1,35 @@
+Equipment loans of the Marlow observatory, 2025: rules and register
+
+This is a fictional record. All people, items and data are invented.
+
+1. Rules
+
+Every loan, return and repair is written in the log on the day it happens. The log for the year is kept in four parts, one for each quarter, and entry numbers run on from one part to the next. When the year began, every item was in the store and undamaged.
+
+Rule 1. An item that has been lent must be returned before it can be lent again.
+Rule 2. An item is returned by the person it was lent to.
+Rule 3. An item must be returned within 14 days. An item lent on 3 March must be back by 17 March.
+Rule 4. An item that was returned damaged may not be lent again until a repair has been entered.
+Rule 5. An item marked as restricted in the register may only be lent to people with a badge. They are Adair, Boone, Castel and Dunmore.
+
+If an entry breaks a rule, it is still recorded as it happened, and the log continues from the recorded result.
+
+2. Register
+
+Item | Kind | Restricted
+T174 | power supply | no
+T230 | light meter | yes
+T247 | field camera | yes
+T324 | light meter | no
+T371 | spectrograph | yes
+T498 | power supply | no
+T570 | dew heater | no
+T593 | filter wheel | no
+T617 | field camera | no
+T692 | tripod head | no
+T777 | star tracker | yes
+T889 | tripod head | no
+T892 | star tracker | no
+T917 | spectrograph | no
+T931 | filter wheel | yes
+T977 | dew heater | no

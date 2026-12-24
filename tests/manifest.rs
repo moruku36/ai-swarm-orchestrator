@@ -186,3 +186,21 @@ fn solo_first_and_task_sources_are_validated() {
         changed("/goal", original["goal"].clone())
     );
 }
+
+#[test]
+fn handover_trial_is_too_large_for_one_worker_only() {
+    let dir = std::path::Path::new("experiments/handover-trial");
+    let json = std::fs::read_to_string(dir.join("run.json")).unwrap();
+    let m = Manifest::from_json(&json).unwrap();
+    let mut texts = std::collections::BTreeMap::new();
+    for s in &m.source_snapshots {
+        let text = std::fs::read_to_string(dir.join(&s.path)).unwrap();
+        assert_eq!(swarm_orchestrator::sha256_hex(text.as_bytes()), s.sha256);
+        texts.insert(s.source.clone(), text);
+    }
+    let solo = m.solo_first.as_ref().unwrap();
+    assert!(m.too_large(solo, &texts).is_some());
+    for task in &m.tasks {
+        assert_eq!(m.too_large(task, &texts), None, "{}", task.id);
+    }
+}

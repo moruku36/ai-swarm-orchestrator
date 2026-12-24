@@ -203,9 +203,9 @@ impl Adapter for MockAdapter {
                 ),
                 sources,
                 quote: request
-                    .snapshots
-                    .values()
-                    .next()
+                    .sources
+                    .first()
+                    .and_then(|source| request.snapshots.get(source))
                     .map(|text| text.chars().take(200).collect()),
             }],
             limitations: vec!["Mock output; no source was read.".into()],

@@ -1,0 +1,178 @@
+{
+  "schema_version": "0.3-proposal",
+  "run_id": "handover-trial-001",
+  "mode": "live",
+  "goal": "Find the entries in a fictional equipment loan log for one year that break the rules of the store",
+  "data_classification": "synthetic",
+  "sources": [
+    "synthetic:rules",
+    "synthetic:part-1",
+    "synthetic:part-2",
+    "synthetic:part-3",
+    "synthetic:part-4"
+  ],
+  "source_snapshots": [
+    {
+      "source": "synthetic:rules",
+      "path": "rules.txt",
+      "sha256": "44b4cc2f4417b8c3e420a2ffdcc3687ea377981eaadc3d3e4ae4f6fca2795cbf"
+    },
+    {
+      "source": "synthetic:part-1",
+      "path": "part-1.txt",
+      "sha256": "682e98908d6668c7ee877d75fb21d1c3d9699967b543f4b8e2fa224e50038cbe"
+    },
+    {
+      "source": "synthetic:part-2",
+      "path": "part-2.txt",
+      "sha256": "032ed2480e2e65b3417d79b35c3e4fa3f8885fd7bca6374893d2c44d5682a729"
+    },
+    {
+      "source": "synthetic:part-3",
+      "path": "part-3.txt",
+      "sha256": "29942f9da838023f1541d2785efba3a01f0facb441f1be74e078e0a6bf6b9648"
+    },
+    {
+      "source": "synthetic:part-4",
+      "path": "part-4.txt",
+      "sha256": "2af100ddc0ddcb079917d21ac17a08a9e34eaea25a940857a3bbca8c3360005a"
+    }
+  ],
+  "budget": {
+    "max_external_calls": 8,
+    "max_paid_usd": 2.5,
+    "max_concurrent_workers": 2,
+    "max_review_rounds": 1,
+    "max_runtime_seconds": 1800,
+    "reservation_policy": "atomic_reservation_and_reconciliation",
+    "unknown_usage": "hold_reservation",
+    "max_total_tokens": 400000
+  },
+  "routing": {
+    "allow_fallback": false,
+    "adapters": [
+      "claude-cli"
+    ],
+    "allow_external_side_effects": false,
+    "mode": "deterministic_baseline_shadow_scoring",
+    "replay_recorded_decisions": true,
+    "model": "claude-sonnet-5-6"
+  },
+  "solo_first": {
+    "id": "solo",
+    "role": "reviewer",
+    "depends_on": [],
+    "adapter": "claude-cli",
+    "output": "a list of every entry in the whole log that breaks a rule. Give each broken rule its own claim that names the item, the rule, the entry numbers involved with their dates and people, and why the rule is broken. Do not report entries that follow the rules, missing information or general criticism",
+    "limits": {
+      "max_tokens": 50000,
+      "max_external_calls": 1,
+      "max_paid_usd": 0.45
+    }
+  },
+  "tasks": [
+    {
+      "id": "part-1",
+      "role": "log reader",
+      "depends_on": [],
+      "adapter": "claude-cli",
+      "output": "two things about your part of the log. First, every entry in it that breaks a rule, one claim each, with the item, the rule, the entry numbers, dates and people. Second, so that a colleague who cannot see your part can check across the parts, one claim for each item that appears in it, giving its first entry and its last entry in your part (entry number, date, loan, return or repair, person, and whether it was returned damaged) and whether it is out, in and usable, or damaged without a repair at the end of your part. If the first entry of an item is a return or a repair, the earlier entry is in another part; that is not an error",
+      "limits": {
+        "max_tokens": 50000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.45
+      },
+      "sources": [
+        "synthetic:rules",
+        "synthetic:part-1"
+      ]
+    },
+    {
+      "id": "part-2",
+      "role": "log reader",
+      "depends_on": [],
+      "adapter": "claude-cli",
+      "output": "two things about your part of the log. First, every entry in it that breaks a rule, one claim each, with the item, the rule, the entry numbers, dates and people. Second, so that a colleague who cannot see your part can check across the parts, one claim for each item that appears in it, giving its first entry and its last entry in your part (entry number, date, loan, return or repair, person, and whether it was returned damaged) and whether it is out, in and usable, or damaged without a repair at the end of your part. If the first entry of an item is a return or a repair, the earlier entry is in another part; that is not an error",
+      "limits": {
+        "max_tokens": 50000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.45
+      },
+      "sources": [
+        "synthetic:rules",
+        "synthetic:part-2"
+      ]
+    },
+    {
+      "id": "part-3",
+      "role": "log reader",
+      "depends_on": [],
+      "adapter": "claude-cli",
+      "output": "two things about your part of the log. First, every entry in it that breaks a rule, one claim each, with the item, the rule, the entry numbers, dates and people. Second, so that a colleague who cannot see your part can check across the parts, one claim for each item that appears in it, giving its first entry and its last entry in your part (entry number, date, loan, return or repair, person, and whether it was returned damaged) and whether it is out, in and usable, or damaged without a repair at the end of your part. If the first entry of an item is a return or a repair, the earlier entry is in another part; that is not an error",
+      "limits": {
+        "max_tokens": 50000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.45
+      },
+      "sources": [
+        "synthetic:rules",
+        "synthetic:part-3"
+      ]
+    },
+    {
+      "id": "part-4",
+      "role": "log reader",
+      "depends_on": [],
+      "adapter": "claude-cli",
+      "output": "two things about your part of the log. First, every entry in it that breaks a rule, one claim each, with the item, the rule, the entry numbers, dates and people. Second, so that a colleague who cannot see your part can check across the parts, one claim for each item that appears in it, giving its first entry and its last entry in your part (entry number, date, loan, return or repair, person, and whether it was returned damaged) and whether it is out, in and usable, or damaged without a repair at the end of your part. If the first entry of an item is a return or a repair, the earlier entry is in another part; that is not an error",
+      "limits": {
+        "max_tokens": 50000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.45
+      },
+      "sources": [
+        "synthetic:rules",
+        "synthetic:part-4"
+      ]
+    },
+    {
+      "id": "report",
+      "role": "reviewer",
+      "depends_on": [
+        "part-1",
+        "part-2",
+        "part-3",
+        "part-4"
+      ],
+      "adapter": "claude-cli",
+      "output": "a list of every entry in the whole log that breaks a rule. Give each broken rule its own claim that names the item, the rule, the entry numbers involved with their dates and people, and why the rule is broken. Do not report entries that follow the rules, missing information or general criticism. You see the rules and the findings of four colleagues, who each read one quarter. Keep their findings that hold, and compare the last entry of each item in one part with its first entry in the next part where it appears, to find rules broken across parts",
+      "limits": {
+        "max_tokens": 50000,
+        "max_external_calls": 1,
+        "max_paid_usd": 0.45
+      },
+      "sources": [
+        "synthetic:rules"
+      ]
+    }
+  ],
+  "approval": {
+    "live_run": false,
+    "publish": false,
+    "change_permissions": false,
+    "submit": false
+  },
+  "gates": {
+    "independent_rubric": true,
+    "immutable_source_versions": true,
+    "structured_state": true,
+    "evidence_required": true,
+    "hidden_acceptance_tests": "engineering_runs_only",
+    "require_exact_attempt_rubric_source_dependency_versions": true
+  },
+  "evidence_memory": {
+    "source_of_truth": "versioned_event_ledger",
+    "search": "scoped_redacted_read_model",
+    "approval_from_search": false
+  }
+}

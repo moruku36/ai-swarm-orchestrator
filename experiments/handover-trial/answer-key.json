@@ -1,0 +1,130 @@
+[
+  {
+    "rule": "no badge",
+    "found_in": "part 1",
+    "item": "T931",
+    "entries": [
+      "E0188"
+    ],
+    "lines": [
+      "E0188 | 2025-03-22 | T931 | lent to Ekdahl for a survey of the southern field, working from the van with the spare battery"
+    ]
+  },
+  {
+    "rule": "late return",
+    "found_in": "part 1",
+    "item": "T917",
+    "entries": [
+      "E0012",
+      "E0047"
+    ],
+    "lines": [
+      "E0012 | 2025-01-07 | T917 | lent to Jarrow for a survey of the southern field, working from the van with the spare battery",
+      "E0047 | 2025-01-23 | T917 | returned by Jarrow in good order, with the serial plate read aloud and compared with the register"
+    ]
+  },
+  {
+    "rule": "returned by someone else",
+    "found_in": "part 2",
+    "item": "T498",
+    "entries": [
+      "E0318",
+      "E0349"
+    ],
+    "lines": [
+      "E0318 | 2025-05-16 | T498 | lent to Ibsen for a talk at the village hall, travelling in the padded transport box",
+      "E0349 | 2025-05-26 | T498 | returned by Jarrow in good order, with the serial plate read aloud and compared with the register"
+    ]
+  },
+  {
+    "rule": "lent while still out",
+    "found_in": "part 3",
+    "item": "T324",
+    "entries": [
+      "E0466",
+      "E0490"
+    ],
+    "lines": [
+      "E0466 | 2025-07-16 | T324 | lent to Adair for a class visit from the town school, with the teacher present the whole time",
+      "E0490 | 2025-07-27 | T324 | lent to Ibsen to test a new mount in the workshop before the autumn programme is printed"
+    ]
+  },
+  {
+    "rule": "lent while damaged",
+    "found_in": "part 4",
+    "item": "T889",
+    "entries": [
+      "E0790",
+      "E0802"
+    ],
+    "lines": [
+      "E0790 | 2025-11-27 | T889 | returned by Jarrow damaged: the connector is loose and cuts out",
+      "E0802 | 2025-12-01 | T889 | lent to Jarrow to photograph the comet from the ridge above the car park"
+    ]
+  },
+  {
+    "rule": "lent while still out",
+    "found_in": "parts 1 and 2",
+    "item": "T977",
+    "entries": [
+      "E0210",
+      "E0248"
+    ],
+    "lines": [
+      "E0210 | 2025-03-30 | T977 | lent to Farrow for a talk at the village hall, travelling in the padded transport box",
+      "E0248 | 2025-04-16 | T977 | lent to Dunmore for a practice session with new volunteers in the seminar room downstairs"
+    ]
+  },
+  {
+    "rule": "returned by someone else",
+    "found_in": "parts 1 and 2",
+    "item": "T593",
+    "entries": [
+      "E0207",
+      "E0225"
+    ],
+    "lines": [
+      "E0207 | 2025-03-30 | T593 | lent to Farrow for a class visit from the town school, with the teacher present the whole time",
+      "E0225 | 2025-04-06 | T593 | returned by Gantry in good order, with the battery charged and the lens cap present as on the packing list"
+    ]
+  },
+  {
+    "rule": "late return",
+    "found_in": "parts 2 and 3",
+    "item": "T617",
+    "entries": [
+      "E0409",
+      "E0445"
+    ],
+    "lines": [
+      "E0409 | 2025-06-20 | T617 | lent to Jarrow to compare readings with the older unit that stays in the basement",
+      "E0445 | 2025-07-06 | T617 | returned by Jarrow in good order, with the serial plate read aloud and compared with the register"
+    ]
+  },
+  {
+    "rule": "lent while damaged",
+    "found_in": "parts 2 and 4",
+    "item": "T892",
+    "entries": [
+      "E0431",
+      "E0660"
+    ],
+    "lines": [
+      "E0431 | 2025-06-29 | T892 | returned by Gantry damaged: the connector is loose and cuts out",
+      "E0660 | 2025-10-07 | T892 | lent to Castel for a survey of the southern field, working from the van with the spare battery"
+    ]
+  },
+  {
+    "rule": "lent while still out",
+    "found_in": "parts 3 and 4",
+    "item": "T230",
+    "entries": [
+      "E0619",
+      "E0652"
+    ],
+    "lines": [
+      "E0619 | 2025-09-18 | T230 | lent to Boone for the open evening at the north dome, where about forty visitors were expected",
+      "E0652 | 2025-10-04 | T230 | lent to Adair for a survey of the southern field, working from the van with the spare battery"
+    ]
+  }
+]

@@ -82,10 +82,11 @@ See [E4–E6 and source-backed controls](adaptive-management.en.md): matched-bud
 | E7.3 | Missing/unknown ID, incorrect run/task/session/attempt, and conflicting duplicate | No accepted result, no cross-task delivery or charge/effect duplication; reason recorded. |
 | E7.4 | Duplicate identical delivery and a late result after timeout, retry or cancellation; restart/replay | No repeated acceptance, dispatch or usage count; correct pending/blocked state survives replay. |
 | E7.5 | Intentionally replace ID lookup with tool-name/order lookup | The reverse-order fixture fails; proves the test detects the actual regression. |
+| E7.6 | Multi-turn exchange in which the adapter converts message formats, including a tool result placed under an unexpected role; negative control drops that result | The next model request contains every accepted result exactly once, linked to its call. If one is missing, the turn is blocked with a reason and the tool is not called again. The negative control fails. |
 
 Implement a small deterministic mock protocol adapter and independent expected ID-to-result oracle in Rust, with fixture and test names recorded in the test suite. Include both parallel and serialized positive controls. Exercise the adapter boundary and ledger/replay, not merely a standalone map. Pass means every positive association matches exactly, all negative controls reject or reconcile as specified, zero misrouted/duplicate accepted outputs, zero external calls and zero spend. Existing regression tests must still pass. Record commit, test counts and failures; do not claim provider conformance until separately approved provider-specific tests pass.
 
-This is an additional development prerequisite when implementing tool-capable/multi-provider adapters (M2/M4), and a reliability prerequisite for M3 comparisons using them. It does not require changing the currently active model-only single-worker/team experiments. Status: proposed, not implemented or tested.
+This is an additional development prerequisite for any adapter that lets a model call tools (M2/M4), and a reliability prerequisite for comparisons using one. An adapter for another provider that runs with every tool disabled does not need E7; it still needs the task-level tests for leases, duplicates, usage and cancellation. E7 does not require changing the existing model-only single-worker/team experiments. Status: proposed, not implemented or tested.
 
 ## Metrics and reporting
 
