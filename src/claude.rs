@@ -9,7 +9,7 @@ use tempfile::TempDir;
 
 use crate::Result;
 use crate::adapter::{
-    Adapter, Capabilities, Collected, Handle, SubmitError, TaskRequest, WorkerStatus,
+    Adapter, Capabilities, Collected, FAST_POLL, Handle, SubmitError, TaskRequest, WorkerStatus,
 };
 use crate::manifest::{CLAUDE_ADAPTER, MicroUsd, Usage};
 
@@ -150,6 +150,8 @@ impl Adapter for ClaudeCli {
             // Without tools an attempt changes nothing; repeating it only costs usage.
             read_only: true,
             uses_network: true,
+            resumable: false,
+            poll: FAST_POLL,
         }
     }
 

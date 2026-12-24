@@ -1,5 +1,5 @@
-//! Control plane for multi-agent runs. M1 is a local simulation: no network
-//! access, no paid calls, and the only adapter is a mock.
+//! Control plane for multi-agent runs: a local simulation with mock workers,
+//! and capped live runs through Claude or the owner's Agent Lounge.
 
 pub mod adapter;
 pub mod claude;
@@ -8,6 +8,7 @@ pub mod error;
 pub mod event;
 pub mod experiment;
 pub mod ledger;
+pub mod lounge;
 pub mod manifest;
 pub mod report;
 pub mod scheduler;

@@ -11,11 +11,14 @@ const MAX_REVIEW_ROUNDS: u32 = 1;
 // Ceilings for the live pilot. A manifest may only ask for less.
 const LIVE_MAX_CALLS: u64 = 12;
 const LIVE_MAX_PAID: MicroUsd = MicroUsd(5_000_000);
+const MAX_RUNTIME: u64 = 86_400;
+const LOUNGE_MAX_RUNTIME: u64 = 7 * 86_400;
 /// One call can count its input twice, because the structured answer may take a
 /// second turn. Seen in a live run.
 const READS_PER_CALL: u64 = 2;
 pub const MOCK_ADAPTER: &str = "mock";
 pub const CLAUDE_ADAPTER: &str = "claude-cli";
+pub const LOUNGE_ADAPTER: &str = "agent-lounge";
 
 // Every struct rejects unknown fields: a misspelled limit must fail loudly
 // instead of silently removing a safety cap.
@@ -121,9 +124,25 @@ pub struct Routing {
     /// Exact model ID. Required for live runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Where requests are filed. Required for the `agent-lounge` adapter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lounge: Option<Lounge>,
     pub allow_external_side_effects: bool,
     pub mode: RoutingMode,
     pub replay_recorded_decisions: bool,
+}
+
+/// A Git repository through which agents without an API exchange requests.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lounge {
+    pub repository: String,
+    /// Signs the requests.
+    pub requester: String,
+    /// The agent asked to do the work, e.g. `Dots`.
+    pub worker: String,
+    /// Deadline written into each request.
+    pub timeout_hours: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -377,6 +396,91 @@ impl Manifest {
         Ok(stages)
     }
 
+    fn require_claude(&self, require: &mut impl FnMut(bool, String)) {
+        let b = &self.budget;
+        require(
+            b.max_paid.0 > 0 && b.max_paid <= LIVE_MAX_PAID,
+            format!(
+                "budget.max_paid_usd must be above 0 and at most {} in a live run",
+                LIVE_MAX_PAID.0 / 1_000_000
+            ),
+        );
+        require(
+            b.max_total_tokens > 0,
+            "budget.max_total_tokens is required in a live run".into(),
+        );
+        let model = self.routing.model.as_ref();
+        require(
+            model.is_some_and(|m| m.starts_with("claude-") && valid_id(m)),
+            "routing.model must be an exact Claude model ID in a live run".into(),
+        );
+        for t in self.all_tasks() {
+            let l = &t.limits;
+            require(
+                l.max_external_calls == 1 && l.max_tokens > 0 && l.max_paid.0 > 0,
+                format!(
+                    "task '{}': a live task needs max_external_calls 1 and token and USD limits",
+                    t.id
+                ),
+            );
+        }
+    }
+
+    /// Agents reached through the lounge do not report tokens or cost, so only
+    /// the number of requests can be limited. A token or USD limit would
+    /// suggest a control that does not exist.
+    fn require_lounge(&self, require: &mut impl FnMut(bool, String)) {
+        let b = &self.budget;
+        require(
+            b.max_total_tokens == 0 && b.max_paid.0 == 0,
+            "the agent-lounge adapter cannot limit tokens or USD; set both budgets to 0".into(),
+        );
+        for t in self.all_tasks() {
+            let one_request = Usage {
+                external_calls: 1,
+                ..Usage::default()
+            };
+            require(
+                t.limits.as_usage() == one_request,
+                format!(
+                    "task '{}': an agent-lounge task needs max_external_calls 1 and no other limit",
+                    t.id
+                ),
+            );
+        }
+        require(
+            self.routing.model.is_none(),
+            "routing.model cannot be chosen through the agent-lounge adapter".into(),
+        );
+        require(
+            self.solo_first.is_none(),
+            "solo_first is not supported by the agent-lounge adapter".into(),
+        );
+        let Some(lounge) = &self.routing.lounge else {
+            require(false, "routing.lounge is required".into());
+            return;
+        };
+        require(
+            crate::lounge::valid_repository(&lounge.repository),
+            "routing.lounge.repository must be an HTTPS or SSH address without credentials".into(),
+        );
+        for name in [&lounge.requester, &lounge.worker] {
+            let plain = |c: char| c.is_alphanumeric() || " _-".contains(c);
+            require(
+                (1..=32).contains(&name.chars().count())
+                    && name.trim() == name
+                    && name.chars().all(plain),
+                "routing.lounge: requester and worker must be plain names".into(),
+            );
+        }
+        require(
+            lounge.timeout_hours >= 1
+                && lounge.timeout_hours.saturating_mul(3600) <= b.max_runtime_seconds,
+            "routing.lounge.timeout_hours must be at least 1 and end within max_runtime_seconds"
+                .into(),
+        );
+    }
+
     /// Reports every problem at once rather than stopping at the first.
     pub fn validate(&self) -> Result<()> {
         let mut problems = Vec::new();
@@ -419,26 +523,10 @@ impl Manifest {
                 MOCK_ADAPTER
             }
             Mode::Live => {
+                let lounge = r.adapters == [LOUNGE_ADAPTER];
                 require(
                     (1..=LIVE_MAX_CALLS).contains(&b.max_external_calls),
                     format!("budget.max_external_calls must be 1-{LIVE_MAX_CALLS} in a live run"),
-                );
-                require(
-                    b.max_paid.0 > 0 && b.max_paid <= LIVE_MAX_PAID,
-                    format!(
-                        "budget.max_paid_usd must be above 0 and at most {} in a live run",
-                        LIVE_MAX_PAID.0 / 1_000_000
-                    ),
-                );
-                require(
-                    b.max_total_tokens > 0,
-                    "budget.max_total_tokens is required in a live run".into(),
-                );
-                require(
-                    r.model
-                        .as_ref()
-                        .is_some_and(|m| m.starts_with("claude-") && valid_id(m)),
-                    "routing.model must be an exact Claude model ID in a live run".into(),
                 );
                 for s in &self.sources {
                     require(
@@ -446,17 +534,13 @@ impl Manifest {
                         format!("source '{s}' needs an entry in source_snapshots"),
                     );
                 }
-                for t in self.all_tasks() {
-                    let l = &t.limits;
-                    require(
-                        l.max_external_calls == 1 && l.max_tokens > 0 && l.max_paid.0 > 0,
-                        format!(
-                            "task '{}': a live task needs max_external_calls 1 and token and USD limits",
-                            t.id
-                        ),
-                    );
+                if lounge {
+                    self.require_lounge(&mut require);
+                    LOUNGE_ADAPTER
+                } else {
+                    self.require_claude(&mut require);
+                    CLAUDE_ADAPTER
                 }
-                CLAUDE_ADAPTER
             }
         };
         for f in &self.source_snapshots {
@@ -473,9 +557,19 @@ impl Manifest {
             b.max_review_rounds <= MAX_REVIEW_ROUNDS,
             format!("budget.max_review_rounds must be at most {MAX_REVIEW_ROUNDS}"),
         );
+        // An agent that reads its mailbox a few times a day needs longer.
+        let max_runtime = if adapter == LOUNGE_ADAPTER {
+            LOUNGE_MAX_RUNTIME
+        } else {
+            MAX_RUNTIME
+        };
         require(
-            (1..=86_400).contains(&b.max_runtime_seconds),
-            "budget.max_runtime_seconds must be 1-86400".into(),
+            (1..=max_runtime).contains(&b.max_runtime_seconds),
+            format!("budget.max_runtime_seconds must be 1-{max_runtime}"),
+        );
+        require(
+            r.lounge.is_none() || adapter == LOUNGE_ADAPTER,
+            "routing.lounge is only for the agent-lounge adapter".into(),
         );
         require(
             !r.allow_fallback,
