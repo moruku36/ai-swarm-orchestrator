@@ -4,7 +4,7 @@
 
 [Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
 
-> A research tool in Rust. Dots leads the research, Claude does the assigned work, and the program enforces the owner's limits. Dots-led runs have been tested without network access only; no live one has been made yet.
+> A research tool in Rust. Dots leads the research, Claude does the assigned work, and the program enforces the owner's limits. One live run led by Dots has completed; Dots answered without using workers, so that step is tested only without network access.
 
 Give it one research question and frozen copies of the sources. **Dots** decides what to investigate, hands out the work, reads the results, asks for more if needed and writes the answer. **Claude** does the assigned work and, in the end, checks Dots' answer against the sources. The **program** starts the workers, checks every quote, keeps to the approved budget and records every step.
 
@@ -102,6 +102,8 @@ Approval works as in every live run: you approve the hash of the manifest once. 
 - Dots works only from the sources in the manifest. It cannot add new ones during a run.
 - Without `final_check`, the report says that the answer is unchecked.
 
+One live run completed: Dots answered from four short reports and Claude checked the answer, for about 0.09 USD on the Claude side. An earlier attempt failed because our program misread the request file, which is fixed. See the [results](experiments/dots-led-trial/RESULTS.md).
+
 Fixed teams, one-worker-first runs and experiments, described below, still work. They are the baselines for finding out whether a run led by Dots is worth its cost. That comparison has not been made.
 
 ## Live pilot with Claude (M2)
@@ -174,6 +176,8 @@ Second result: on three short fictional studies with ten planted errors each, on
 
 Third result: we tried three harder files on one worker alone, to find a task where a team could help. It found all ten planted errors in every answer, although a rule in our own evidence gate rejected the answers for one file. See the [results](experiments/hard-tasks/RESULTS.md). So far, start with one worker; we have not found a task here that justifies a team.
 
+Fourth result: Dots tried six files in which records from several tables must be combined, including chains of dependent jobs. One worker found all 60 planted errors with no false reports, so no team was compared. See the [results](experiments/cross-document-reconciliation/LIVE-PILOT.md).
+
 An experiment lists several documents under `cases`.
 
 Not implemented yet: experiments with a lead, proposals from workers, shadow routing, evidence search and the peer board.
@@ -186,7 +190,7 @@ Not implemented yet: experiments with a lead, proposals from workers, shadow rou
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
 | M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport (Agent Lounge adapter done, one live request to Dots completed) |
 | M3 | Two or three specialized workers, verifier, bounded comparison (done: two small comparisons, one difficulty test and one live handover; no clear quality gain from a team found) |
-| M4 | Research led by Dots with Claude as worker and checker (implemented; tested with mock agents and a stand-in for the Claude program, no live run yet), then a comparison with one worker |
+| M4 | Research led by Dots with Claude as worker and checker (implemented; one live run completed, in which Dots used no workers), then a comparison with one worker |
 | M5 | Private dashboard and approval queue; add providers individually |
 
 Start with one public-paper investigation, not automatic production changes or competition submissions. All integration and live execution gates remain closed until separately validated.
