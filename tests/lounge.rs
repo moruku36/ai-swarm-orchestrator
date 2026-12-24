@@ -309,6 +309,30 @@ fn a_rejected_answer_becomes_one_new_request_with_feedback() {
     assert_eq!(w.requests().unwrap().len(), 2);
 }
 
+/// Dots once put a progress note in front of the first text that looked like the
+/// result heading, which split another heading in two.
+#[test]
+fn a_misplaced_note_does_not_hide_the_result() {
+    let w = World::new();
+    let (settled, _) = w.process(|n| {
+        if n == 0 {
+            let id = w.requests().unwrap()[0].clone();
+            let path = format!("requests/{id}.md");
+            assert_eq!(w.read(&path).matches("## Result").count(), 1);
+            w.dots(|dir| {
+                let text = std::fs::read_to_string(dir.join(&path)).unwrap();
+                let text =
+                    text.replacen("### Answer format", "#- #2 a note\n\n## Result format", 1);
+                assert!(text.contains("\n## Result format"));
+                std::fs::write(dir.join(&path), text).unwrap();
+            });
+            w.answer(&id, &good());
+        }
+        true
+    });
+    assert_eq!(settled, DONE);
+}
+
 #[test]
 fn answers_that_do_not_fit_the_request_fail() {
     let hash = sha256_hex(good().as_bytes());
