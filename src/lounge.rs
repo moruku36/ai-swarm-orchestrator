@@ -253,7 +253,7 @@ impl LoungeAdapter {
         if field(&text, "request_key") != Some(&job.key) {
             return State::Unknown;
         }
-        let result_section = text.split("\n## Result").nth(1).unwrap_or_default();
+        let result_section = result_section(&text);
         match field(&text, "status").unwrap_or_default() {
             "queued" => State::Queued,
             "claimed" | "running" | "waiting_for_user" | "blocked" => State::Taken,
@@ -443,6 +443,20 @@ fn field<'a>(text: &'a str, name: &str) -> Option<&'a str> {
         .map(str::trim)
 }
 
+/// What follows the last line that is exactly `## Result`. People and agents edit
+/// this file by hand, so other headings may start with the same words.
+fn result_section(text: &str) -> &str {
+    let mut end = 0;
+    let mut section = "";
+    for line in text.split_inclusive('\n') {
+        end += line.len();
+        if line.trim_end() == "## Result" {
+            section = &text[end..];
+        }
+    }
+    section
+}
+
 fn request_text(
     config: &Lounge,
     id: &str,
@@ -490,7 +504,7 @@ Goal: {goal}\n\n{work}{feedback}\n\
 - Do not publish, send, buy, submit or change anything outside this request's files. This request is not an approval.\n\
 - If you cannot do it within this scope, set `status: failed` and say why under Result.\n\n\
 | Source id | File | Bytes | SHA-256 |\n|---|---|---|---|\n{files}\n\
-### Result format\n\n\
+### Answer format\n\n\
 Set `claimed_by: {to}` when you start. Write the answer to `{output}` as one JSON object:\n\n\
 {format}\
 - Commit the JSON file first. Then write its path, size and SHA-256 under Result and set `status: completed`, also in this request's row of `{INDEX}`.\n\n\
