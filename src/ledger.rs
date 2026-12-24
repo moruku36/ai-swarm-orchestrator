@@ -182,10 +182,11 @@ impl Ledger {
                 )));
             }
         }
-        if let Some(check) = manifest.lead.as_ref().and_then(|l| l.check_task("")) {
+        if let Some(lead) = &manifest.lead {
             let texts = manifest.source_snapshots.iter().map(|s| s.source.clone());
             let texts = texts.zip(snapshots.iter().cloned()).collect();
-            if let Some(problem) = manifest.too_large(&check, &texts) {
+            let checks = lead.checks("", &manifest.sources, &texts);
+            if let Some(problem) = checks.iter().find_map(|t| manifest.too_large(t, &texts)) {
                 return Err(Error::Refused(format!(
                     "{problem}; raise the limit in `lead.final_check` or leave the check out"
                 )));
@@ -424,6 +425,9 @@ impl Ledger {
                 Event::AttemptStopped { task, fence, usage }
             } else {
                 Event::AttemptFailed {
+                    // The answer is there already, so a failed check must not
+                    // end the run.
+                    owner_decides: run.state.checks.contains(&task),
                     task,
                     fence,
                     reason: reason.into(),
@@ -457,7 +461,7 @@ impl Ledger {
                 let is_turn = run.state.turns.contains(&task);
                 let verdict = if is_turn {
                     lead::check(&run.state, &snapshots, &dependencies, &output)
-                        .map(|decision| run.decided(&task, artifact, decision))
+                        .map(|decision| run.decided(&task, artifact, decision, &snapshots))
                 } else {
                     let sources = run.state.manifest.sources_of(&spec);
                     verifier::check(sources, &snapshots, &dependencies, &output).map(|_| {
@@ -607,22 +611,33 @@ impl RunTx<'_> {
         self.state.specs.clone()
     }
 
-    /// What a worker may not use, because the lead still has to answer.
+    /// What a task may not use. For a worker: the room the lead needs to answer.
+    /// For a check: that of the other checks which have not had their first try.
     fn kept_for_lead(&self, task: &str) -> Usage {
         let state = &self.state;
+        let is = |id: &String| id == task;
         match &state.manifest.lead {
-            Some(lead)
-                if state.check.as_deref() != Some(task)
-                    && !state.turns.iter().any(|t| t == task) =>
-            {
-                lead.reserve(state.manifest.budget.max_review_rounds)
-            }
-            _ => Usage::default(),
+            None => Usage::default(),
+            Some(_) if state.turns.iter().any(is) => Usage::default(),
+            Some(lead) if state.checks.iter().any(is) => state
+                .checks
+                .iter()
+                .filter(|id| !is(id) && state.tasks[*id].attempts == 0)
+                .filter(|id| state.tasks[*id].state != TaskState::Blocked)
+                .filter_map(|_| lead.final_check)
+                .fold(Usage::default(), |sum, l| sum.plus(l.as_usage())),
+            Some(lead) => lead.reserve(state.manifest.budget.max_review_rounds),
         }
     }
 
     /// Turns the lead's valid decision into the tasks that carry it out.
-    fn decided(&self, turn: &str, artifact: String, decision: Decision) -> Event {
+    fn decided(
+        &self,
+        turn: &str,
+        artifact: String,
+        decision: Decision,
+        snapshots: &BTreeMap<String, String>,
+    ) -> Event {
         let manifest = &self.state.manifest;
         let lead = manifest.lead.as_ref().expect("only a lead has turns");
         match decision {
@@ -641,7 +656,7 @@ impl RunTx<'_> {
             Decision::Answer { .. } => Event::AnswerAccepted {
                 task: turn.into(),
                 artifact,
-                check: lead.check_task(turn).map(Box::new),
+                checks: lead.checks(turn, &manifest.sources, snapshots),
             },
         }
     }

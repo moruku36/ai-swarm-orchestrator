@@ -90,8 +90,8 @@ pub struct RunState {
     pub turns: Vec<String>,
     /// The turn that gave the final answer.
     pub answer: Option<String>,
-    /// The task that checks the final answer.
-    pub check: Option<String>,
+    /// The tasks that check the final answer.
+    pub checks: Vec<String>,
     pub cancel_reason: Option<String>,
     /// Why the solo task handed over to the team, if it did.
     pub handed_over: Option<String>,
@@ -125,7 +125,7 @@ impl RunState {
             tasks: BTreeMap::new(),
             turns: first_turn.iter().map(|t| t.id.clone()).collect(),
             answer: None,
-            check: None,
+            checks: Vec::new(),
             cancel_reason: None,
             handed_over: None,
             committed: Usage::default(),
@@ -260,13 +260,13 @@ impl RunState {
             Event::AnswerAccepted {
                 task,
                 artifact,
-                check,
+                checks,
             } => {
                 self.accept_turn(task, artifact)?;
                 self.answer = Some(task.clone());
-                if let Some(spec) = check {
-                    self.check = Some(spec.id.clone());
-                    self.add((**spec).clone())?;
+                for spec in checks {
+                    self.checks.push(spec.id.clone());
+                    self.add(spec.clone())?;
                 }
             }
             Event::RevisionRequested { task, reason } => {
@@ -302,10 +302,17 @@ impl RunState {
                 fence,
                 reason,
                 usage,
+                owner_decides,
             } => {
                 let claim = self.running(task, *fence)?.clone();
                 self.settle(&claim, *usage);
-                let t = self.move_to(task, TaskState::Failed)?;
+                let t = if *owner_decides {
+                    let t = self.move_to(task, TaskState::Blocked)?;
+                    t.block = Some((BlockKind::AttemptFailed, reason.clone()));
+                    t
+                } else {
+                    self.move_to(task, TaskState::Failed)?
+                };
                 t.resources.clear();
                 t.last_error = Some(reason.clone());
             }
@@ -376,11 +383,11 @@ impl RunState {
 
     /// Whether a task belongs to the phase that decides the run: the solo task
     /// until it hands over, then the team. With a lead: its current turn and the
-    /// tasks that turn waits for, and in the end the answer and its check.
+    /// tasks that turn waits for, and in the end the answer and its checks.
     /// Otherwise every task.
     pub fn in_play(&self, id: &str) -> bool {
         if let Some(answer) = &self.answer {
-            return id == answer || self.check.as_deref() == Some(id);
+            return id == answer || self.checks.iter().any(|c| c == id);
         }
         if let Some(turn) = self.turns.last() {
             let waiting = self.tasks[turn].state == TaskState::Planned;

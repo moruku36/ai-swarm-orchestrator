@@ -73,6 +73,8 @@ See [Adaptive management](adaptive-management.en.md). Record worker-originated r
 
 **Independence.** The checker comes from a different provider than the author of the answer and sees the answer and the sources, but not the worker results. This is one advisory opinion, not proof, and one that shares possible errors with the workers, since both are Claude.
 
+**Dividing the check.** `check_tasks` (default 1) splits the sources into that many parts of similar length. Each `<id>-check-N` receives the whole answer but only its own sources, and judges only what they cover. The first one also takes claims that cite nothing but worker results. All of them, and one revision, are part of the budget that is set aside. A failed check does not fail the run: the answer stays, the other checks continue, and the owner decides whether to repeat it. The cost of dividing is that no checker compares sources with each other.
+
 **Limits.** At most 3 plans and 8 worker tasks, within the live ceilings of 12 external calls and 5 USD per run. Dots reports no tokens or cost. Its own tools are outside this system's control. The transport is the lounge, so each turn can take hours, and anyone who can push there could write a decision; the scope check limits what a forged plan can do, not what a forged answer can say. Dots cannot add sources during a run.
 
 ## 3. Run protocol and authoritative state
