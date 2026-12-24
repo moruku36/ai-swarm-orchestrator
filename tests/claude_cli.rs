@@ -5,10 +5,19 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+use swarm_orchestrator::claude::ClaudeCli;
+use swarm_orchestrator::clock::SystemClock;
+use swarm_orchestrator::ledger::Ledger;
+use swarm_orchestrator::lounge::LoungeAdapter;
+use swarm_orchestrator::manifest::Manifest;
+use swarm_orchestrator::report::RunReport;
+use swarm_orchestrator::scheduler::{DEFAULT_LEASE_MS, Scheduler, Settled};
 use swarm_orchestrator::sha256_hex;
+use swarm_orchestrator::state::RunStatus;
 
 const SOURCE: &str = "https://example.org/paper";
 const PAPER: &str = "We propose a lead agent that directs four specialists.\n\
@@ -20,7 +29,7 @@ fn main() {
     if args.iter().any(|a| a == "--output-format") {
         return fake_claude(&args);
     }
-    if args.iter().any(|a| a == "--list") {
+    if args.iter().any(|a| a == "--list" || a == "--version") {
         return;
     }
     let tests: &[(&str, fn())] = &[
@@ -41,6 +50,11 @@ fn main() {
             experiment_failures,
         ),
         ("cancel_kills_the_process_and_holds_usage", cancel),
+        ("dots_leads_and_claude_works", dots_leads),
+        (
+            "led_run_needs_claude_before_it_asks_dots",
+            led_without_claude,
+        ),
     ];
     std::thread::scope(|scope| {
         let running: Vec<_> = tests.iter().map(|(n, t)| (n, scope.spawn(t))).collect();
@@ -414,4 +428,179 @@ fn cancel() {
     let r = lab.report();
     assert_eq!(r["status"], "cancelled");
     assert_eq!(r["usage"]["held_unknown"]["external_calls"], 1);
+}
+
+// --- Dots leads, Claude works ---
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@localhost"])
+        .args(["-c", "core.autocrlf=false", "-c", "commit.gpgSign=false"])
+        .args(args)
+        .output()
+        .unwrap();
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "git {args:?}: {error}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// Turns the lab's manifest into one led by Dots, with an empty lounge.
+fn led_lab() -> Lab {
+    let lab = Lab::new("ok", 8);
+    for args in [
+        &["init", "--quiet", "--bare", "-b", "main", "lounge"][..],
+        &["init", "--quiet", "-b", "main", "dots"],
+    ] {
+        git(lab.dir.path(), args);
+    }
+    let dots = lab.path("dots");
+    std::fs::create_dir(dots.join("requests")).unwrap();
+    std::fs::write(dots.join("requests/INDEX.md"), "# Board\n").unwrap();
+    push(&lab);
+
+    let text = std::fs::read_to_string(lab.path("m.json")).unwrap();
+    let mut m: Value = serde_json::from_str(&text).unwrap();
+    let limits = m["tasks"][0]["limits"].clone();
+    m["tasks"] = json!([]);
+    m["budget"]["max_paid_usd"] = json!(3);
+    m["budget"]["max_runtime_seconds"] = json!(7200);
+    m["routing"]["adapters"] = json!(["agent-lounge", "claude-cli"]);
+    m["routing"]["lounge"] = json!({
+        "repository": lab.path("lounge"), "requester": "Swarm", "worker": "Dots",
+        "timeout_hours": 1
+    });
+    m["lead"] = json!({
+        "id": "dots", "adapter": "agent-lounge", "max_plans": 1,
+        "workers": {"adapter": "claude-cli", "max_tasks": 2, "limits": limits},
+        "final_check": limits
+    });
+    std::fs::write(lab.path("m.json"), m.to_string()).unwrap();
+    lab
+}
+
+fn push(lab: &Lab) {
+    let dots = lab.path("dots");
+    git(&dots, &["add", "--all"]);
+    git(&dots, &["commit", "--quiet", "-m", "x"]);
+    let lounge = lab.path("lounge");
+    git(
+        &dots,
+        &["push", "--quiet", lounge.to_str().unwrap(), "main"],
+    );
+}
+
+/// Answers every open request, as Dots would, and returns their texts.
+fn play_dots(lab: &Lab, seen: &mut Vec<String>) {
+    let dots = lab.path("dots");
+    let lounge = lab.path("lounge");
+    git(
+        &dots,
+        &["fetch", "--quiet", lounge.to_str().unwrap(), "main"],
+    );
+    git(&dots, &["checkout", "--quiet", "-B", "main", "FETCH_HEAD"]);
+    let mut open = Vec::new();
+    for entry in std::fs::read_dir(dots.join("requests")).unwrap() {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        if text.contains("\nstatus: queued\n") {
+            open.push((path, text));
+        }
+    }
+    let Some((path, text)) = open.pop() else {
+        return;
+    };
+    let decision = if seen.is_empty() {
+        json!({"decision": "plan", "reason": "one reader is enough", "tasks": [
+            {"id": "read", "role": "reader", "output": "who directs whom", "sources": [SOURCE]}
+        ]})
+    } else {
+        json!({"decision": "answer", "reason": "the reader is right", "answer": {"claims": [
+            {"text": "A lead directs four.", "sources": [SOURCE], "quote": QUOTE}
+        ]}})
+    };
+    let output = dots.join(format!(
+        "files/{}/output",
+        path.file_stem().unwrap().to_str().unwrap()
+    ));
+    std::fs::create_dir_all(&output).unwrap();
+    std::fs::write(output.join("result.json"), decision.to_string()).unwrap();
+    let done = text.replace(
+        "\nstatus: queued\nclaimed_by:",
+        "\nstatus: completed\nclaimed_by: Dots",
+    ) + &sha256_hex(decision.to_string().as_bytes());
+    std::fs::write(path, done).unwrap();
+    push(lab);
+    seen.push(text);
+}
+
+fn dots_leads() {
+    let lab = led_lab();
+    let plan = lab.swarm(&["plan", "m.json"]).output().unwrap();
+    let plan = String::from_utf8(plan.stdout).unwrap();
+    assert!(plan.contains("Lead:   Dots plans the work, at most 1 times"));
+    assert!(plan.contains("Agent:  Dots (LIVE") && plan.contains("Model:  claude-fake-ok (LIVE"));
+
+    let text = std::fs::read_to_string(lab.path("m.json")).unwrap();
+    let m = Manifest::from_json(&text).unwrap();
+    let clock = Rc::new(SystemClock);
+    let mut ledger = Ledger::open(&lab.path("l.db"), clock.clone()).unwrap();
+    ledger.create_run(&m, &[PAPER.into()]).unwrap();
+    let hash = m.scope_hash().unwrap();
+    ledger.approve("live", &hash, "owner").unwrap();
+    let lounge = m.routing.lounge.as_ref().unwrap();
+    let mut dots = LoungeAdapter::new(lounge, clock, Duration::from_millis(50)).unwrap();
+    let mut claude = ClaudeCli::new(&std::env::current_exe().unwrap(), "claude-fake-ok").unwrap();
+    claude.check_installed().unwrap();
+    let start = Instant::now();
+    let mut seen = Vec::new();
+    let settled = Scheduler::new(&mut ledger, &mut dots, "live", "w", 7_200_000)
+        .with(&mut claude, DEFAULT_LEASE_MS)
+        .run(|pause| {
+            assert!(start.elapsed() < Duration::from_secs(50), "does not settle");
+            play_dots(&lab, &mut seen);
+            std::thread::sleep(pause);
+        })
+        .unwrap();
+    assert_eq!(settled, Settled::Status(RunStatus::Completed));
+
+    let [first, second] = &seen[..] else {
+        panic!("{} requests", seen.len());
+    };
+    for part in [
+        "You lead this research.",
+        "up to 2 worker tasks",
+        "Claude (`claude-fake-ok`)",
+        "\"decision\": \"plan\"",
+        "\"decision\": \"answer\"",
+    ] {
+        assert!(first.contains(part), "{part}\n{first}");
+    }
+    assert!(second.contains("give the final answer now"));
+    assert!(second.contains("input/result-of-read.json") && second.contains("`artifact:"));
+    assert!(!second.contains("\"decision\": \"plan\""), "{second}");
+
+    let report = RunReport::new(&ledger, "live").unwrap();
+    let states: Vec<&str> = report.tasks.iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(states, ["dots-1", "read", "dots-2", "dots-check"]);
+    assert_eq!(report.tasks[1].models, ["claude-fake-ok"]);
+    // Two calls of known cost, two requests of unknown use.
+    assert_eq!(report.usage.committed.external_calls, 2);
+    assert_eq!(report.usage.committed.paid.0, 200_000);
+    assert_eq!(report.usage.held_unknown.external_calls, 2);
+    let markdown = report.markdown();
+    assert!(markdown.contains("Planned and answered by an agent"));
+    assert!(markdown.contains("Claim (unverified): A lead directs four."));
+}
+
+fn led_without_claude() {
+    let lab = led_lab();
+    let out = lab.live(Path::new("no-such-claude"), &lab.hash()).output();
+    let out = out.unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("cannot start no-such-claude"));
+    assert!(!lab.path("l.db").exists());
+    let index = git(&lab.path("lounge"), &["show", "main:requests/INDEX.md"]);
+    assert_eq!(index, "# Board\n");
 }

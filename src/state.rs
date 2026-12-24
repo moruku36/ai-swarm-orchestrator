@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::event::{BlockKind, Claim, Event, Resolution};
-use crate::manifest::{Manifest, Usage};
+use crate::manifest::{Manifest, TaskSpec, Usage};
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -83,7 +83,15 @@ pub struct RunState {
     pub manifest: Manifest,
     pub scope_hash: String,
     pub approved: bool,
+    /// Every task so far. A lead adds tasks while the run goes on.
+    pub specs: Vec<TaskSpec>,
     pub tasks: BTreeMap<String, Task>,
+    /// The lead's decisions, oldest first. The last one is current.
+    pub turns: Vec<String>,
+    /// The turn that gave the final answer.
+    pub answer: Option<String>,
+    /// The task that checks the final answer.
+    pub check: Option<String>,
     pub cancel_reason: Option<String>,
     /// Why the solo task handed over to the team, if it did.
     pub handed_over: Option<String>,
@@ -108,6 +116,32 @@ impl RunState {
         if manifest.scope_hash()? != *scope_hash {
             return Err(Error::Refused("scope hash does not match manifest".into()));
         }
+        let first_turn = manifest.lead.as_ref().map(|l| l.turn(1, Vec::new()));
+        let mut state = Self {
+            manifest: (**manifest).clone(),
+            scope_hash: scope_hash.clone(),
+            approved: false,
+            specs: Vec::new(),
+            tasks: BTreeMap::new(),
+            turns: first_turn.iter().map(|t| t.id.clone()).collect(),
+            answer: None,
+            check: None,
+            cancel_reason: None,
+            handed_over: None,
+            committed: Usage::default(),
+            holds: Vec::new(),
+            last_fence: 0,
+            rejected_receipts: 0,
+            active_ms: 0,
+            active_since_ms: None,
+        };
+        for spec in manifest.all_tasks().cloned().chain(first_turn) {
+            state.add(spec)?;
+        }
+        Ok(state)
+    }
+
+    fn add(&mut self, spec: TaskSpec) -> Result<()> {
         let task = Task {
             state: TaskState::Planned,
             attempts: 0,
@@ -120,23 +154,15 @@ impl RunState {
             block: None,
             last_error: None,
         };
-        Ok(Self {
-            manifest: (**manifest).clone(),
-            scope_hash: scope_hash.clone(),
-            approved: false,
-            tasks: manifest
-                .all_tasks()
-                .map(|t| (t.id.clone(), task.clone()))
-                .collect(),
-            cancel_reason: None,
-            handed_over: None,
-            committed: Usage::default(),
-            holds: Vec::new(),
-            last_fence: 0,
-            rejected_receipts: 0,
-            active_ms: 0,
-            active_since_ms: None,
-        })
+        if self.tasks.insert(spec.id.clone(), task).is_some() {
+            return Err(illegal(&spec.id, "task exists already"));
+        }
+        self.specs.push(spec);
+        Ok(())
+    }
+
+    pub fn spec(&self, id: &str) -> Option<&TaskSpec> {
+        self.specs.iter().find(|t| t.id == id)
     }
 
     pub fn apply(&mut self, event: &Event, at_ms: u64) -> Result<()> {
@@ -217,12 +243,31 @@ impl RunState {
                 });
             }
             Event::ReceiptRejected { .. } => self.rejected_receipts += 1,
-            Event::TaskAccepted { task, artifact } => {
-                let t = self.move_to(task, TaskState::Accepted)?;
-                if t.receipt.as_ref().map(|r| &r.artifact) != Some(artifact) {
-                    return Err(illegal(task, "accepted artifact was never submitted"));
+            Event::TaskAccepted { task, artifact } => self.accept(task, artifact)?,
+            Event::PlanAccepted {
+                task,
+                artifact,
+                tasks,
+                next,
+            } => {
+                self.accept_turn(task, artifact)?;
+                for spec in tasks {
+                    self.add(spec.clone())?;
                 }
-                t.accepted_artifact = Some(artifact.clone());
+                self.turns.push(next.id.clone());
+                self.add((**next).clone())?;
+            }
+            Event::AnswerAccepted {
+                task,
+                artifact,
+                check,
+            } => {
+                self.accept_turn(task, artifact)?;
+                self.answer = Some(task.clone());
+                if let Some(spec) = check {
+                    self.check = Some(spec.id.clone());
+                    self.add((**spec).clone())?;
+                }
             }
             Event::RevisionRequested { task, reason } => {
                 let t = self.move_to(task, TaskState::Ready)?;
@@ -330,8 +375,17 @@ impl RunState {
     }
 
     /// Whether a task belongs to the phase that decides the run: the solo task
-    /// until it hands over, then the team. Without a solo task, every task.
+    /// until it hands over, then the team. With a lead: its current turn and the
+    /// tasks that turn waits for, and in the end the answer and its check.
+    /// Otherwise every task.
     pub fn in_play(&self, id: &str) -> bool {
+        if let Some(answer) = &self.answer {
+            return id == answer || self.check.as_deref() == Some(id);
+        }
+        if let Some(turn) = self.turns.last() {
+            let waiting = self.tasks[turn].state == TaskState::Planned;
+            return id == turn || (waiting && !self.turns.iter().any(|t| t == id));
+        }
         match &self.manifest.solo_first {
             Some(solo) => (solo.id == id) == self.handed_over.is_none(),
             None => true,
@@ -347,19 +401,54 @@ impl RunState {
                 .is_some_and(|t| matches!(t.block, Some((BlockKind::MissingEvidence, _))))
     }
 
-    /// Planned tasks in play whose dependencies are all accepted.
+    /// Planned tasks in play whose inputs are ready.
     pub fn promotable(&self) -> impl Iterator<Item = &str> {
-        self.manifest
-            .all_tasks()
+        self.specs
+            .iter()
             .filter(|spec| {
                 self.in_play(&spec.id)
                     && self.tasks[&spec.id].state == TaskState::Planned
-                    && spec
-                        .depends_on
-                        .iter()
-                        .all(|d| self.tasks[d].state == TaskState::Accepted)
+                    && if self.turns.contains(&spec.id) {
+                        self.turn_ready(spec)
+                    } else {
+                        let accepted = |d| self.tasks[d].state == TaskState::Accepted;
+                        spec.depends_on.iter().all(accepted)
+                    }
             })
             .map(|spec| spec.id.as_str())
+    }
+
+    /// The lead also hears about tasks that gave nothing usable, so it can plan
+    /// around them. If every single one failed outright, something other than
+    /// the plan is broken, and asking the lead again would not help.
+    fn turn_ready(&self, turn: &TaskSpec) -> bool {
+        let useful = |d: &String| {
+            matches!(
+                self.tasks[d].state,
+                TaskState::Accepted | TaskState::Blocked
+            )
+        };
+        turn.depends_on.iter().all(|d| self.settled(d))
+            && (turn.depends_on.is_empty() || turn.depends_on.iter().any(useful))
+    }
+
+    /// Whether a planned task has come to its end, with or without a result.
+    /// An attempt that may still be running, or that overspent, needs the owner.
+    fn settled(&self, id: &str) -> bool {
+        let task = &self.tasks[id];
+        match task.state {
+            TaskState::Accepted | TaskState::Failed | TaskState::Cancelled => true,
+            TaskState::Blocked => matches!(
+                task.block,
+                Some((BlockKind::MissingEvidence | BlockKind::Budget, _))
+            ),
+            TaskState::Planned => self.spec(id).is_some_and(|spec| {
+                let lost =
+                    |d: &String| self.tasks[d].state != TaskState::Accepted && self.settled(d);
+                spec.depends_on.iter().any(lost)
+            }),
+            TaskState::Ready | TaskState::Running | TaskState::Review => false,
+        }
     }
 
     /// Reserved by attempts that are running now.
@@ -392,6 +481,22 @@ impl RunState {
         self.tasks
             .get_mut(id)
             .ok_or_else(|| illegal(id, "unknown task"))
+    }
+
+    fn accept(&mut self, id: &str, artifact: &str) -> Result<()> {
+        let t = self.move_to(id, TaskState::Accepted)?;
+        if t.receipt.as_ref().map(|r| r.artifact.as_str()) != Some(artifact) {
+            return Err(illegal(id, "accepted artifact was never submitted"));
+        }
+        t.accepted_artifact = Some(artifact.into());
+        Ok(())
+    }
+
+    fn accept_turn(&mut self, id: &str, artifact: &str) -> Result<()> {
+        if self.answer.is_some() || self.turns.last().map(String::as_str) != Some(id) {
+            return Err(illegal(id, "not the lead's current turn"));
+        }
+        self.accept(id, artifact)
     }
 
     fn running(&mut self, id: &str, fence: u64) -> Result<&mut Claim> {

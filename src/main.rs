@@ -55,8 +55,8 @@ enum Command {
         /// Simulate with mock workers
         #[arg(long, required_unless_present = "live", conflicts_with = "live")]
         dry_run: bool,
-        /// Send the task text and source snapshots to Claude, or to the agent
-        /// lounge named in the manifest, using your login
+        /// Send the task text and source snapshots to Claude, to the agent
+        /// lounge named in the manifest, or to both, using your login
         #[arg(long, requires = "approve")]
         live: bool,
         /// Scope hash printed by `swarm plan`. Approves that scope and its limits
@@ -186,6 +186,13 @@ fn execute(cli: Cli) -> Result<ExitCode> {
                 Some(l) => Some(LoungeAdapter::new(l, clock.clone(), LOUNGE_POLL)?),
                 None => None,
             };
+            let mut claude = match &manifest.routing.model {
+                Some(model) if live => Some(ClaudeCli::new(&claude, model)?),
+                _ => None,
+            };
+            if let (Some(_), Some(claude)) = (&lounge, &claude) {
+                claude.check_installed()?;
+            }
             let mut ledger = Ledger::open(&cli.db, clock.clone())?;
             if ledger.create_run(&manifest, &snapshots)? == CreateOutcome::Resumed {
                 eprintln!("Continuing existing run '{}'", manifest.run_id);
@@ -193,8 +200,8 @@ fn execute(cli: Cli) -> Result<ExitCode> {
             if let Some(hash) = &approve {
                 ledger.approve(&manifest.run_id, hash, "owner")?;
             }
-            let settled = match (lounge, &manifest.routing.model) {
-                (Some(mut adapter), _) => {
+            let settled = match (lounge, &mut claude) {
+                (Some(mut adapter), claude) => {
                     eprintln!(
                         "Waiting for the agent, which may take hours. Stopping this program is \
                          safe: the same command continues the run."
@@ -203,20 +210,20 @@ fn execute(cli: Cli) -> Result<ExitCode> {
                     // would find the outcome unknown.
                     let lease_ms = manifest.budget.max_runtime_seconds * 1000;
                     let worker = format!("local-{}", std::process::id());
-                    Scheduler::new(
+                    let mut scheduler = Scheduler::new(
                         &mut ledger,
                         &mut adapter,
                         &manifest.run_id,
                         &worker,
                         lease_ms,
-                    )
-                    .run(std::thread::sleep)?
+                    );
+                    if let Some(claude) = claude {
+                        scheduler = scheduler.with(claude, DEFAULT_LEASE_MS);
+                    }
+                    scheduler.run(std::thread::sleep)?
                 }
-                (None, Some(model)) if live => {
-                    let mut adapter = ClaudeCli::new(&claude, model)?;
-                    drive(&mut ledger, &mut adapter, &manifest.run_id)?
-                }
-                _ => {
+                (None, Some(claude)) => drive(&mut ledger, claude, &manifest.run_id)?,
+                (None, None) => {
                     let mut adapter = MockAdapter::new(clock, mock_delay_ms);
                     drive(&mut ledger, &mut adapter, &manifest.run_id)?
                 }

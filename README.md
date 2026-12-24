@@ -4,41 +4,30 @@
 
 [Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
 
-> Design v0.3 with a local simulator (M1) and one read-only Claude adapter (M2, one live run completed) in Rust. No benchmark claims yet.
+> A research tool in Rust. Dots leads the research, Claude does the assigned work, and the program enforces the owner's limits. Dots-led runs have been tested without network access only; no live one has been made yet.
 
-A **provider-neutral control plane for multi-agent research and engineering**. Give one research question to a coordinator, which decomposes it, routes independent work to existing agents, collects evidence, checks results, and returns a single decision-ready report.
+Give it one research question and frozen copies of the sources. **Dots** decides what to investigate, hands out the work, reads the results, asks for more if needed and writes the answer. **Claude** does the assigned work and, in the end, checks Dots' answer against the sources. The **program** starts the workers, checks every quote, keeps to the approved budget and records every step.
 
 ## Why another repository?
 
-An existing Agent Lounge is the asynchronous correspondence and request mailbox. This project is the layer above it: it owns run plans, dependencies, resource budgets, task claims, verification, and completion. It does not replace existing agents, their sessions, or project-specific harnesses.
+An existing Agent Lounge is the asynchronous correspondence and request mailbox. This project is the layer above it: it carries out the plans that Dots makes and owns budgets, task claims, evidence checks, and completion. It does not replace existing agents, their sessions, or project-specific harnesses.
 
 ```mermaid
 flowchart TB
-    H["Human owner"] --> U["CLI / private dashboard"]
-    U --> O["Swarm control plane"]
-    O --> P["Plan • policy • scheduler"]
-    P --> R["Capability registry / adapters"]
-    R --> D["Dots / OpenAI"]
-    R --> M["Muse"]
-    R --> C["OpenClaw / Kurotchi"]
-    R --> T["Duet"]
-    R --> W["Codex / Claude / Gemini"]
-    R --> A["Meta / other APIs / local LLM"]
-    R -. approved async route .-> L["Agent Lounge"]
-    D --> E["Evidence and artifacts"]
-    M --> E
-    C --> E
-    T --> E
-    W --> E
-    A --> E
-    E --> V["Independent verifier"]
-    V --> S["Synthesis and human review"]
-    S --> U
+    H["Owner: question, sources, limits"] -->|approves one scope| P["Program: approval, budget, records"]
+    P -->|goal, sources, results| D["Dots: plans, reads results, answers"]
+    D -->|plan or answer| G["Program: is it inside the scope? do the quotes exist?"]
+    G -->|allowed tasks| C["Claude workers, no tools"]
+    C -->|results that pass the quote check| D
+    G -->|answer| V["Claude: independent check against the sources"]
+    V --> R["Report: answer, check, cost, open points"]
+    R --> H
 ```
 
 ## Design principles
 
 - One task owner; parallelize independent tasks, not every step.
+- The lead decides the research; the program decides what is allowed. A plan cannot change limits, models, sources or permissions.
 - Existing authenticated, authorized interfaces only; no assumed cross-product API.
 - Select agents by capability, data permissions, cost, availability, and task size.
 - Treat other agents' responses as evidence, never as executable authorization.
@@ -60,7 +49,7 @@ These are design inputs; no performance replication yet.
 - **Evidence:** searchable, versioned event records, not lossy summaries (Hatchery).
 - **Governance:** atomic cost reservations, usage reconciliation and stop controls (AWS AgentCore).
 
-See the [adaptive management design](docs/adaptive-management.en.md) for the four sources, limits and evaluation plan. These parts are not implemented yet, apart from budget reservations and stop controls in the simulator.
+See the [adaptive management design](docs/adaptive-management.en.md) for the four sources, limits and evaluation plan. Implemented so far: budget reservations, stop controls, and planning during a run by the lead. Proposals from workers, shadow routing and evidence search are not.
 
 ## Try the simulator
 
@@ -68,13 +57,52 @@ Needs [Rust](https://rustup.rs/) and a C compiler (on Windows, Visual Studio Bui
 
 ```sh
 cargo build --release
-./target/release/swarm plan examples/research-run.json
-./target/release/swarm run examples/research-run.json --dry-run
-./target/release/swarm report public-paper-pilot-001
+./target/release/swarm plan examples/dots-led.json
+./target/release/swarm run examples/dots-led.json --dry-run
+./target/release/swarm report dots-led-example-001
 cargo test
 ```
 
 State is stored in `runs/swarm.sqlite3` (change it with `--db` or `SWARM_DB`). Running the same manifest again continues an interrupted run. `swarm run` exits with 0 when completed and 3 when the run is blocked, failed, cancelled or waiting.
+
+## Research led by Dots
+
+A manifest with a `lead` has no tasks of its own. The run goes like this:
+
+1. Dots receives the goal and the sources. It either answers at once or returns a plan: who reads what, and which task needs the result of another.
+2. The program checks the plan and lets Claude do the tasks, two at a time.
+3. Dots receives the accepted results, and the reason for each one that was not accepted. It plans again or answers.
+4. Claude, in a new session that saw none of the earlier work, compares the answer with the sources. The report shows both.
+
+```json
+"routing": {
+  "adapters": ["agent-lounge", "claude-cli"],
+  "model": "claude-...",
+  "lounge": {"repository": "https://github.com/OWNER/LOUNGE", "requester": "Swarm", "worker": "Dots", "timeout_hours": 24},
+  ...
+},
+"lead": {
+  "id": "dots", "adapter": "agent-lounge", "max_plans": 2,
+  "workers": {
+    "adapter": "claude-cli", "max_tasks": 4,
+    "limits": {"max_tokens": 60000, "max_external_calls": 1, "max_paid_usd": 0.4}
+  },
+  "final_check": {"max_tokens": 60000, "max_external_calls": 1, "max_paid_usd": 0.4}
+},
+"tasks": []
+```
+
+Approval works as in every live run: you approve the hash of the manifest once. It covers the sources, the model, the number of plans and tasks, and every limit. Dots can then plan freely inside that scope, without asking you again.
+
+- A plan outside the scope starts nothing. It goes back to Dots once with the reason, then the run stops for you. The same happens if the answer fails the quote check.
+- Budget for the answer and its check is set aside, so workers cannot use it up.
+- If a worker's result is unknown or it overspent, the run stops for you. If every task failed outright, the run fails, because asking Dots again would not repair an outage.
+- Each decision by Dots can take hours. You can stop the program and continue later with the same command.
+- The check at the end is advice from another AI, not proof. Read it together with the answer.
+- Dots works only from the sources in the manifest. It cannot add new ones during a run.
+- Without `final_check`, the report says that the answer is unchecked.
+
+Fixed teams, one-worker-first runs and experiments, described below, still work. They are the baselines for finding out whether a run led by Dots is worth its cost. That comparison has not been made.
 
 ## Live pilot with Claude (M2)
 
@@ -108,7 +136,7 @@ A live manifest needs adapter `agent-lounge`, no `routing.model`, token and USD 
 - The request tells the agent to change nothing else. This program cannot enforce that, because the agent runs with its own tools and permissions.
 - Cancelling withdraws a request nobody has taken. A request that was taken can only be stopped by the agent.
 
-One live pilot worked end to end: Dots took the request after an hour, answered within a minute and found all three planted contradictions in a short fictional report, with no wrong claim. That is one easy request, so it says little about quality or how long an answer usually takes. One run cannot mix Claude and the lounge yet.
+One live pilot worked end to end: Dots took the request after an hour, answered within a minute and found all three planted contradictions in a short fictional report, with no wrong claim. That is one easy request, so it says little about quality or how long an answer usually takes.
 
 ## One worker first, a team only if needed
 
@@ -148,7 +176,7 @@ Third result: we tried three harder files on one worker alone, to find a task wh
 
 An experiment lists several documents under `cases`.
 
-Not implemented yet: dynamic team proposals, shadow routing, evidence search and the peer board.
+Not implemented yet: experiments with a lead, proposals from workers, shadow routing, evidence search and the peer board.
 
 ## Next milestones
 
@@ -158,7 +186,8 @@ Not implemented yet: dynamic team proposals, shadow routing, evidence search and
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
 | M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport (Agent Lounge adapter done, one live request to Dots completed) |
 | M3 | Two or three specialized workers, verifier, bounded comparison (done: two small comparisons, one difficulty test and one live handover; no clear quality gain from a team found) |
-| M4 | Private dashboard and approval queue; add providers individually |
+| M4 | Research led by Dots with Claude as worker and checker (implemented; tested with mock agents and a stand-in for the Claude program, no live run yet), then a comparison with one worker |
+| M5 | Private dashboard and approval queue; add providers individually |
 
 Start with one public-paper investigation, not automatic production changes or competition submissions. All integration and live execution gates remain closed until separately validated.
 
@@ -167,5 +196,5 @@ Start with one public-paper investigation, not automatic production changes or c
 - [Architecture / English](docs/architecture.en.md) · [日本語](docs/architecture.ja.md)
 - [Research plan / English](docs/research.en.md) · [日本語](docs/research.ja.md)
 - [Adaptive management / English](docs/adaptive-management.en.md) · [日本語](docs/adaptive-management.ja.md)
-- [Illustrative run manifest](examples/research-run.json) · [one worker first](examples/solo-first.json)
+- Example manifests: [led by Dots](examples/dots-led.json) · [fixed team](examples/research-run.json) · [one worker first](examples/solo-first.json)
 

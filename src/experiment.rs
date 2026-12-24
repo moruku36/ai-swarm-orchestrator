@@ -284,6 +284,10 @@ impl Experiment {
                 m.solo_first.is_none(),
                 format!("arm '{name}': solo_first is not supported in experiments"),
             );
+            require(
+                m.lead.is_none(),
+                format!("arm '{name}': a lead is not supported in experiments"),
+            );
             // A difference here would be mistaken for an effect of the arm.
             let first = &self.arms[0].template;
             for (same, what) in [

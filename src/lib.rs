@@ -1,5 +1,6 @@
 //! Control plane for multi-agent runs: a local simulation with mock workers,
-//! and capped live runs through Claude or the owner's Agent Lounge.
+//! and capped live runs in which Dots, reached through the owner's Agent Lounge,
+//! leads and Claude works.
 
 pub mod adapter;
 pub mod claude;
@@ -7,6 +8,7 @@ pub mod clock;
 pub mod error;
 pub mod event;
 pub mod experiment;
+pub mod lead;
 pub mod ledger;
 pub mod lounge;
 pub mod manifest;

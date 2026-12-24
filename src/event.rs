@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::manifest::{Manifest, Usage};
+use crate::manifest::{Manifest, TaskSpec, Usage};
 
 /// Append-only facts. Run state is always derived by replaying these, so an
 /// event records decisions (route, versions, reservation), not just outcomes.
@@ -54,6 +54,20 @@ pub enum Event {
     TaskAccepted {
         task: String,
         artifact: String,
+    },
+    /// The lead's plan passed the rules. One event, so a plan is never accepted
+    /// without its tasks and the lead's next turn.
+    PlanAccepted {
+        task: String,
+        artifact: String,
+        tasks: Vec<TaskSpec>,
+        next: Box<TaskSpec>,
+    },
+    /// The lead gave the final answer, which `check` then examines.
+    AnswerAccepted {
+        task: String,
+        artifact: String,
+        check: Option<Box<TaskSpec>>,
     },
     RevisionRequested {
         task: String,
@@ -123,6 +137,8 @@ pub enum BlockKind {
     /// An attempt may still be running or may have taken effect.
     AmbiguousOutcome,
     MissingEvidence,
+    /// The lead's plan broke the rules, or its answer failed the evidence gate.
+    InvalidDecision,
     Budget,
     UsageOverrun,
 }

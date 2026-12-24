@@ -9,9 +9,10 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use crate::adapter::Capabilities;
 use crate::clock::Clock;
 use crate::event::{BlockKind, Claim, Event, Resolution};
+use crate::lead::Decision;
 use crate::manifest::{Manifest, Mode, TaskSpec, Usage};
 use crate::state::{RunState, RunStatus, TaskState};
-use crate::{Error, Result, sha256_hex, verifier};
+use crate::{Error, Result, lead, sha256_hex, verifier};
 
 const DB_VERSION: i64 = 1;
 /// Automatic retries of read-only attempts with an unknown outcome.
@@ -181,6 +182,15 @@ impl Ledger {
                 )));
             }
         }
+        if let Some(check) = manifest.lead.as_ref().and_then(|l| l.check_task("")) {
+            let texts = manifest.source_snapshots.iter().map(|s| s.source.clone());
+            let texts = texts.zip(snapshots.iter().cloned()).collect();
+            if let Some(problem) = manifest.too_large(&check, &texts) {
+                return Err(Error::Refused(format!(
+                    "{problem}; raise the limit in `lead.final_check` or leave the check out"
+                )));
+            }
+        }
         let created = Event::RunCreated {
             manifest: Box::new(manifest.clone()),
             scope_hash,
@@ -280,7 +290,9 @@ impl Ledger {
                 }
                 let reserved = spec.limits.as_usage();
                 let limit = run.state.manifest.budget.limit();
-                if !run.state.exposure().plus(reserved).fits_within(limit) {
+                let kept = run.kept_for_lead(&spec.id);
+                let total = run.state.exposure().plus(reserved).plus(kept);
+                if !total.fits_within(limit) {
                     // A running attempt may still give back unused budget.
                     if run.state.count(TaskState::Running) == 0 {
                         run.emit(Event::TaskBlocked {
@@ -441,23 +453,35 @@ impl Ledger {
                 let output = artifact(&run.tx, &receipt.artifact)?;
                 let dependencies = run.dependency_artifacts(&spec.depends_on);
                 let task = spec.id.clone();
-                let sources = run.state.manifest.sources_of(&spec);
-                run.emit(
-                    match verifier::check(sources, &snapshots, &dependencies, &output) {
-                        Ok(_) => Event::TaskAccepted {
-                            task,
-                            artifact: receipt.artifact,
-                        },
-                        Err(reason) if revisions < run.state.manifest.budget.max_review_rounds => {
-                            Event::RevisionRequested { task, reason }
+                let artifact = receipt.artifact;
+                let is_turn = run.state.turns.contains(&task);
+                let verdict = if is_turn {
+                    lead::check(&run.state, &snapshots, &dependencies, &output)
+                        .map(|decision| run.decided(&task, artifact, decision))
+                } else {
+                    let sources = run.state.manifest.sources_of(&spec);
+                    verifier::check(sources, &snapshots, &dependencies, &output).map(|_| {
+                        Event::TaskAccepted {
+                            task: task.clone(),
+                            artifact,
                         }
-                        Err(reason) => Event::TaskBlocked {
-                            task,
-                            kind: BlockKind::MissingEvidence,
-                            reason,
+                    })
+                };
+                run.emit(match verdict {
+                    Ok(accepted) => accepted,
+                    Err(reason) if revisions < run.state.manifest.budget.max_review_rounds => {
+                        Event::RevisionRequested { task, reason }
+                    }
+                    Err(reason) => Event::TaskBlocked {
+                        task,
+                        kind: if is_turn {
+                            BlockKind::InvalidDecision
+                        } else {
+                            BlockKind::MissingEvidence
                         },
+                        reason,
                     },
-                )?;
+                })?;
             }
             run.cancel_idle_tasks()
         })
@@ -506,7 +530,7 @@ impl Ledger {
             }
             if resolution == Resolution::Retry && !run.state.in_play(task) {
                 return Err(Error::Refused(format!(
-                    "task '{task}' has handed over to the team"
+                    "the run has moved on without task '{task}'"
                 )));
             }
             match (resolution, run.state.cancel_reason.is_some()) {
@@ -580,7 +604,46 @@ struct RunTx<'a> {
 
 impl RunTx<'_> {
     fn all_tasks(&self) -> Vec<TaskSpec> {
-        self.state.manifest.all_tasks().cloned().collect()
+        self.state.specs.clone()
+    }
+
+    /// What a worker may not use, because the lead still has to answer.
+    fn kept_for_lead(&self, task: &str) -> Usage {
+        let state = &self.state;
+        match &state.manifest.lead {
+            Some(lead)
+                if state.check.as_deref() != Some(task)
+                    && !state.turns.iter().any(|t| t == task) =>
+            {
+                lead.reserve(state.manifest.budget.max_review_rounds)
+            }
+            _ => Usage::default(),
+        }
+    }
+
+    /// Turns the lead's valid decision into the tasks that carry it out.
+    fn decided(&self, turn: &str, artifact: String, decision: Decision) -> Event {
+        let manifest = &self.state.manifest;
+        let lead = manifest.lead.as_ref().expect("only a lead has turns");
+        match decision {
+            Decision::Plan { tasks, .. } => {
+                let tasks = lead::specs(manifest, &tasks);
+                let earlier = self.state.specs.iter().map(|s| s.id.clone());
+                let workers = earlier.filter(|id| !self.state.turns.contains(id));
+                let inputs = workers.chain(tasks.iter().map(|t| t.id.clone())).collect();
+                Event::PlanAccepted {
+                    task: turn.into(),
+                    artifact,
+                    tasks,
+                    next: Box::new(lead.turn(self.state.turns.len() + 1, inputs)),
+                }
+            }
+            Decision::Answer { .. } => Event::AnswerAccepted {
+                task: turn.into(),
+                artifact,
+                check: lead.check_task(turn).map(Box::new),
+            },
+        }
     }
 
     fn emit(&mut self, event: Event) -> Result<()> {

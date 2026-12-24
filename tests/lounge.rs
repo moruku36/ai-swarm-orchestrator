@@ -452,6 +452,7 @@ fn two_processes_file_one_request() {
         dependency_outputs: Default::default(),
         snapshots: [("doc:a".to_string(), TEXT.to_string())].into(),
         feedback: None,
+        lead: None,
     };
     let key = sha256_hex(b"key");
     first.submit(request(), &key).unwrap();

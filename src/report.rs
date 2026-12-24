@@ -3,8 +3,9 @@ use std::fmt::Write;
 use serde::Serialize;
 
 use crate::Result;
+use crate::lead::Decision;
 use crate::ledger::Ledger;
-use crate::manifest::{Lounge, Manifest, Mode, Usage};
+use crate::manifest::{Lead, Lounge, Manifest, Mode, Usage, stages};
 use crate::state::{RunState, RunStatus, TaskState};
 use crate::verifier::WorkerOutput;
 
@@ -18,6 +19,12 @@ stored source text, but whether the source supports the claim was not checked. A
 to the lounge could have written it. Review it before relying on it. Tokens and cost are not \
 reported by the agent.";
 
+const LED: &str = "Planned and answered by an agent reached through the Agent Lounge, with worker tasks \
+done by Claude. Every quote was found in the stored source text, but whether the source supports \
+the claim was not checked by the program. Anyone who can push to the lounge could have written \
+the agent's part. Review it before relying on it. The agent reports no tokens or cost; USD \
+figures cover the workers only and are estimates by the Claude CLI, not a bill.";
+
 #[derive(Debug, Serialize)]
 pub struct PlanReport {
     pub run_id: String,
@@ -25,6 +32,8 @@ pub struct PlanReport {
     pub model: Option<String>,
     pub lounge: Option<Lounge>,
     pub scope_hash: String,
+    /// Decides the tasks while the run goes on, so there are no stages.
+    pub lead: Option<Lead>,
     /// Tried before the stages, which run only if it hands over.
     pub solo_first: Option<String>,
     pub stages: Vec<Vec<String>>,
@@ -41,7 +50,13 @@ impl PlanReport {
         let mut warnings = Vec::new();
         if !planned.fits_within(limit) {
             warnings.push(
-                "One attempt of every task may exceed the budget; later tasks could block.".into(),
+                if manifest.lead.is_some() {
+                    "The budget cannot pay for every plan and task allowed; the lead will be \
+                     offered fewer tasks."
+                } else {
+                    "One attempt of every task may exceed the budget; later tasks could block."
+                }
+                .into(),
             );
         }
         if manifest
@@ -59,9 +74,9 @@ impl PlanReport {
             model: manifest.routing.model.clone(),
             lounge: manifest.routing.lounge.clone(),
             scope_hash: manifest.scope_hash()?,
+            lead: manifest.lead.clone(),
             solo_first: manifest.solo_first.as_ref().map(|t| t.id.clone()),
-            stages: manifest
-                .stages()
+            stages: stages(&manifest.tasks)
                 .map_err(|t| crate::Error::InvalidManifest(vec![format!("cycle: {t:?}")]))?,
             concurrent_slots: manifest.slots(),
             budget_limit: limit,
@@ -78,7 +93,9 @@ impl PlanReport {
             self.concurrent_slots,
             self.budget_limit,
             self.planned_usage,
-            if self.solo_first.is_some() {
+            if self.lead.is_some() {
+                "at most, before revisions"
+            } else if self.solo_first.is_some() {
                 "at most, if the team takes over"
             } else {
                 "one attempt per task"
@@ -90,11 +107,33 @@ impl PlanReport {
                 "Agent:  {} (LIVE: pushes task text and source snapshots to {})",
                 l.worker, l.repository
             );
-        } else if self.mode == Mode::Live {
+        }
+        if self.mode == Mode::Live && self.model.is_some() {
             let _ = writeln!(
                 out,
                 "Model:  {} (LIVE: sends task text and source snapshots to Anthropic)",
                 self.model.as_deref().unwrap_or("none")
+            );
+        }
+        if let Some(l) = &self.lead {
+            let leader = self.lounge.as_ref().map_or("the mock lead", |a| &a.worker);
+            let _ = writeln!(
+                out,
+                "Lead:   {leader} plans the work, at most {} times, and gives the answer\n\
+                 Work:   up to {} tasks by {}, each at most {}\n\
+                 Check:  {}",
+                l.max_plans,
+                l.workers.max_tasks,
+                l.workers.adapter,
+                l.workers.limits.as_usage(),
+                match l.final_check {
+                    Some(limits) => format!(
+                        "{} checks the answer, at most {}",
+                        l.workers.adapter,
+                        limits.as_usage()
+                    ),
+                    None => "none; nobody checks the answer against the sources".into(),
+                }
             );
         }
         if let Some(id) = &self.solo_first {
@@ -128,6 +167,12 @@ pub struct RunReport {
     pub simulated: bool,
     /// Answered by an agent reached through the Agent Lounge.
     pub via_lounge: bool,
+    /// Planned and answered by a lead.
+    pub led: bool,
+    /// The task whose output is the answer to the goal, once a lead gave it.
+    pub answer_task: Option<String>,
+    /// The task that checked that answer.
+    pub check_task: Option<String>,
     pub goal: String,
     pub scope_hash: String,
     pub cancel_reason: Option<String>,
@@ -157,6 +202,8 @@ pub struct TaskReport {
     pub note: Option<String>,
     pub artifact: Option<String>,
     pub models: Vec<String>,
+    /// For a decision of the lead: its reason and the tasks it asked for.
+    pub decision: Option<String>,
     pub output: Option<WorkerOutput>,
 }
 
@@ -164,9 +211,23 @@ impl RunReport {
     pub fn new(ledger: &Ledger, run_id: &str) -> Result<Self> {
         let state: RunState = ledger.load(run_id)?;
         let mut tasks = Vec::new();
-        for spec in state.manifest.all_tasks() {
+        for spec in &state.specs {
             let t = &state.tasks[&spec.id];
+            let mut decision = None;
             let output = match &t.accepted_artifact {
+                Some(hash) if state.turns.contains(&spec.id) => {
+                    match serde_json::from_str(&ledger.artifact(hash)?)? {
+                        Decision::Plan { reason, tasks } => {
+                            let ids: Vec<&str> = tasks.iter().map(|t| t.id.as_str()).collect();
+                            decision = Some(format!("asked for {}: {reason}", ids.join(", ")));
+                            None
+                        }
+                        Decision::Answer { reason, answer } => {
+                            decision = Some(format!("gave the answer: {reason}"));
+                            Some(answer)
+                        }
+                    }
+                }
                 Some(hash) => Some(serde_json::from_str(&ledger.artifact(hash)?)?),
                 None => None,
             };
@@ -188,12 +249,20 @@ impl RunReport {
                     None if t.state == TaskState::Planned
                         && state.status() == RunStatus::Completed =>
                     {
-                        Some("not needed".into())
+                        Some(
+                            if state.manifest.lead.is_some() {
+                                "not started, because an input is missing"
+                            } else {
+                                "not needed"
+                            }
+                            .into(),
+                        )
                     }
                     None => t.last_error.clone(),
                 },
                 artifact: t.accepted_artifact.clone(),
                 models: t.receipt.as_ref().map_or(Vec::new(), |r| r.models.clone()),
+                decision,
                 output,
             });
         }
@@ -202,6 +271,9 @@ impl RunReport {
             status: state.status(),
             simulated: state.manifest.mode == Mode::DryRun,
             via_lounge: state.manifest.routing.lounge.is_some(),
+            led: state.manifest.lead.is_some(),
+            answer_task: state.answer.clone(),
+            check_task: state.check.clone(),
             goal: state.manifest.goal.clone(),
             scope_hash: state.scope_hash.clone(),
             cancel_reason: state.cancel_reason.clone(),
@@ -239,8 +311,8 @@ impl RunReport {
                 format!("{:?}", t.state),
                 t.attempts
             );
-            if let Some(note) = &t.note {
-                let _ = write!(out, "  {}", clean(note));
+            if let Some(text) = t.note.as_ref().or(t.decision.as_ref()) {
+                let _ = write!(out, "  {}", clean(text));
             }
             out.push('\n');
         }
@@ -260,6 +332,8 @@ impl RunReport {
             self.run_id,
             if self.simulated {
                 SIMULATED
+            } else if self.led {
+                LED
             } else if self.via_lounge {
                 LOUNGE
             } else {
@@ -277,13 +351,16 @@ impl RunReport {
         }
         let _ = write!(
             out,
-            "- Events: {}\n- Rejected receipts: {}\n\n## Usage\n\n| | |\n|---|---|\n| Limit | {} |\n| Used | {} |\n| Reserved | {} |\n| Held, usage unknown | {} |\n\n## Tasks\n",
-            self.events,
-            self.rejected_receipts,
-            self.usage.limit,
-            self.usage.committed,
-            self.usage.reserved,
-            self.usage.held_unknown
+            "- Events: {}\n- Rejected receipts: {}\n",
+            self.events, self.rejected_receipts
+        );
+        if self.led {
+            self.write_answer(&mut out);
+        }
+        let _ = write!(
+            out,
+            "\n## Usage\n\n| | |\n|---|---|\n| Limit | {} |\n| Used | {} |\n| Reserved | {} |\n| Held, usage unknown | {} |\n\n## Tasks\n",
+            self.usage.limit, self.usage.committed, self.usage.reserved, self.usage.held_unknown
         );
         for t in &self.tasks {
             let _ = write!(
@@ -303,29 +380,62 @@ impl RunReport {
             if !t.models.is_empty() {
                 let _ = writeln!(out, "- Models: {}", clean(&t.models.join(", ")));
             }
-            let Some(output) = &t.output else {
-                continue;
-            };
-            for claim in &output.claims {
-                let sources: Vec<String> = claim.sources.iter().map(|s| clean(s)).collect();
-                let _ = writeln!(
-                    out,
-                    "- Claim (unverified): {} [{}]",
-                    clean(&claim.text),
-                    sources.join("; ")
-                );
-                if let Some(quote) = &claim.quote {
-                    let _ = writeln!(out, "  - Quote: \"{}\"", clean(quote));
-                }
+            if let Some(decision) = &t.decision {
+                let _ = writeln!(out, "- Decision: {}", clean(decision));
             }
-            for l in &output.limitations {
-                let _ = writeln!(out, "- Limitation: {}", clean(l));
-            }
-            for q in &output.open_questions {
-                let _ = writeln!(out, "- Open question: {}", clean(q));
+            let shown_above = [&self.answer_task, &self.check_task]
+                .iter()
+                .any(|id| id.as_ref() == Some(&t.id));
+            if let Some(output) = t.output.as_ref().filter(|_| !shown_above) {
+                write_output(&mut out, output);
             }
         }
         out
+    }
+
+    /// The answer and its check come first; the tasks show how it was reached.
+    fn write_answer(&self, out: &mut String) {
+        let find = |id: &Option<String>| self.tasks.iter().find(|t| Some(&t.id) == id.as_ref());
+        out.push_str("\n## Answer\n\n");
+        match find(&self.answer_task).and_then(|t| t.output.as_ref()) {
+            Some(answer) => write_output(out, answer),
+            None => out.push_str("The lead has not given an answer.\n"),
+        }
+        out.push_str("\n## Independent check of the answer\n\n");
+        match find(&self.check_task) {
+            Some(TaskReport {
+                output: Some(check),
+                ..
+            }) => write_output(out, check),
+            Some(t) => {
+                let _ = writeln!(out, "Not finished: {:?}. The answer is unchecked.", t.state);
+            }
+            None if self.answer_task.is_some() => {
+                out.push_str("Not part of this run. The answer is unchecked.\n");
+            }
+            None => out.push_str("There is nothing to check yet.\n"),
+        }
+    }
+}
+
+fn write_output(out: &mut String, output: &WorkerOutput) {
+    for claim in &output.claims {
+        let sources: Vec<String> = claim.sources.iter().map(|s| clean(s)).collect();
+        let _ = writeln!(
+            out,
+            "- Claim (unverified): {} [{}]",
+            clean(&claim.text),
+            sources.join("; ")
+        );
+        if let Some(quote) = &claim.quote {
+            let _ = writeln!(out, "  - Quote: \"{}\"", clean(quote));
+        }
+    }
+    for l in &output.limitations {
+        let _ = writeln!(out, "- Limitation: {}", clean(l));
+    }
+    for q in &output.open_questions {
+        let _ = writeln!(out, "- Open question: {}", clean(q));
     }
 }
 

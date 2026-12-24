@@ -781,7 +781,7 @@ fn a_rejected_solo_answer_hands_over_once() {
     let retry = lab
         .ledger
         .resolve("r", "solo", Resolution::Retry, "owner", "");
-    assert!(retry.unwrap_err().to_string().contains("handed over"));
+    assert!(retry.unwrap_err().to_string().contains("moved on"));
 }
 
 #[test]

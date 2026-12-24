@@ -4,7 +4,7 @@
 
 ## 1. Scope and boundaries
 
-The orchestrator is a control plane, not a new foundation model or an unrestricted supervisor account. Default to solo for tightly dependent work; when decomposition adds value, use a central planner and deterministic scheduler, independent workers, and verification followed by synthesis. Limit peer review to cases where it adds measurable value. No model may extend its own privileges, create more workers without budget, or treat an agent message as user approval.
+The orchestrator is a research tool: Dots leads, and this program is the control plane that carries out its plans and enforces the owner's limits. It is not a new foundation model or an unrestricted supervisor account. Dots judges whether to answer alone or to divide the work; the scheduler stays deterministic. Limit peer review to cases where it adds measurable value. No model may extend its own privileges, create more workers without budget, or treat an agent message as user approval.
 
 Three layers:
 1. **Control:** CLI / private web UI, run planner, policy gate, DAG scheduler, registry, budget manager, verifier, report builder.
@@ -16,11 +16,12 @@ Three layers:
 | Role / endpoint | Intended function | Integration status in this design |
 |---|---|---|
 | Human owner | Goals, constraints, decisions, sensitive/external actions | Required |
-| Dots / OpenAI assistants | Coordination, research and direct authorized Kaggle operations | Existing workflows; reached through the `agent-lounge` adapter (one live request completed). Dots runs its own tools on its side; those calls do not pass through this system, so it cannot check or limit them |
+| Dots / OpenAI assistants | **Lead:** plans the research, reads the results and gives the answer (section 2d). Direct authorized Kaggle operations | Existing workflows; reached through the `agent-lounge` adapter (one live request completed). Dots runs its own tools on its side; those calls do not pass through this system, so it cannot check or limit them |
 | Muse / Ember | Literature discovery, independent technical analysis | Manual or authorized mailbox handoff candidate; no assumed direct app API |
 | OpenClaw / Kurotchi | Local CLI, local inference, existing engineering tasks | Existing workflows; bounded adapter candidate, not connected here |
 | Duet | Independent engineering review / proposal | Confirm identity, capability and official integration route first |
-| Codex, Claude, Gemini | Implementation, debugging, distinct review perspectives | Official supported CLI/API or explicit handoff, individually validated |
+| Claude | **Worker** for Dots, and independent check of its answer | Connected through the `claude-cli` adapter, without tools |
+| Codex, Gemini | Implementation, debugging, distinct review perspectives | Official supported CLI/API or explicit handoff, individually validated |
 | Sakana Fugu Max v2 | Large research assignments | Candidate existing authorized CLI; exact model/effort recorded |
 | Meta API / Muse Ember 1.1 | Medium research assignments | Only verified model and allowed account route |
 | Strata Qwen4 / Nemo | Small local research, offline processing, benchmarking | Qwen4 is default small-research candidate; Nemo requires explicit selection; exclusive GPU lease |
@@ -30,7 +31,7 @@ Agents and underlying model providers are different entities. Multiple assistant
 
 ## 2a. Topology selection and adaptive planning (Google research)
 
-Inspired by [Towards a Science of Scaling Agent Systems, v3](https://arxiv.org/abs/2512.08296v3), the scheduler chooses a topology **before** dispatch, rather than assuming more agents are better. The planner records task type, dependency depth, independent work units, state-sharing intensity, estimated communication overhead, baseline success uncertainty and verification cost.
+Inspired by [Towards a Science of Scaling Agent Systems, v3](https://arxiv.org/abs/2512.08296v3), the scheduler chooses a topology **before** dispatch, rather than assuming more agents are better. In a led run, Dots makes this choice, and answering without workers is one of the options. The planner records task type, dependency depth, independent work units, state-sharing intensity, estimated communication overhead, baseline success uncertainty and verification cost.
 
 | Topology | Choose when | Coordination |
 |---|---|---|
@@ -52,6 +53,27 @@ For edits, allocate isolated working copies/branches and file ownership; the ver
 ## 2c. Bounded dynamic team management (v0.3)
 
 See [Adaptive management](adaptive-management.en.md). Record worker-originated role/knowledge proposals and accept them only through centralized policy, atomic DAG changes and bounded budgets. Keep accepted unaffected branches and replay recorded route, attempt, rubric and source versions after interruption. Changes invalidating accepted work require separately authorized scope revision. Initial routing is deterministic; evaluate stage-aware scoring in shadow mode. Reserve resources before dispatch and retain unknown reservations until reconciliation. Evidence retrieval is a scoped read model, never a permission source.
+
+## 2d. Dots leads (implemented)
+
+| Decides | Who |
+|---|---|
+| Question, sources, model, limits, number of plans and tasks | Owner, by approving the manifest's hash |
+| What to investigate, division of work, order, whether results suffice, the answer | Dots |
+| Findings of one task; check of the final answer | Claude |
+| Whether a plan is inside the approved scope, whether quotes exist, when something may start or must stop | Program |
+
+**Turns.** Each decision by Dots is a task (`<id>-1`, `<id>-2`, ...) with the usual lease, fence and evidence rules. Its output is either `plan` or `answer`. An accepted plan is one `PlanAccepted` event that contains the new tasks and Dots' next turn, so a crash can never leave a plan without them, and a replay never asks for the plan again. An accepted answer is one `AnswerAccepted` event that adds the check.
+
+**What a plan can say.** Task id, role, expected output, sources and dependencies. Adapter, model and limits come from the manifest, and unknown fields are rejected. A plan is refused if it has too many tasks, names an unapproved source, depends on something that was not accepted, contains a cycle, or gives a worker more text than its token limit allows by estimate. The reason goes back to Dots once; after that the owner decides.
+
+**When Dots is asked again.** When every planned task has ended. Rejected and failed tasks are reported with their reason, because planning around them is the lead's job. An unknown outcome or an overspend waits for the owner. If all tasks failed outright, the run fails.
+
+**Budget.** Before a worker starts, enough must remain for Dots' next turn and the check, including one revision of each. Dots is offered only as many tasks as the remaining budget covers.
+
+**Independence.** The checker comes from a different provider than the author of the answer and sees the answer and the sources, but not the worker results. This is one advisory opinion, not proof, and one that shares possible errors with the workers, since both are Claude.
+
+**Limits.** At most 3 plans and 8 worker tasks, within the live ceilings of 12 external calls and 5 USD per run. Dots reports no tokens or cost. Its own tools are outside this system's control. The transport is the lounge, so each turn can take hours, and anyone who can push there could write a decision; the scope check limits what a forged plan can do, not what a forged answer can say. Dots cannot add sources during a run.
 
 ## 3. Run protocol and authoritative state
 
@@ -131,6 +153,7 @@ Separate adapter interface: `capabilities()`, `submit(task, idempotency_key)`, `
 | M1 | Fake-worker DAG, restart replay, duplicate/late result, budget/lease/cancel tests; optional Lean proofs checked against implementation |
 | M2 | One authorized read-only round trip with verified identity, restricted data, receipt, usage and stop handling |
 | M3 | Controlled comparison against matched baseline; report cost, quality, latency, reliability and human intervention |
-| M4 | Private UI, approvals, operational metrics and backup/restore; no automatic production rollout |
+| M4 | Dots-led run: plans outside the scope start nothing, every crash point resumes, budget for the answer is kept, one approved live run; then a comparison with one worker |
+| M5 | Private UI, approvals, operational metrics and backup/restore; no automatic production rollout |
 
 Recommended home: existing lab host when approved and available; test using local dry-run first. Do not replace the existing research automations before validating the orchestrator. Start with a manual, narrow pilot and expand only when the coordination overhead is justified.

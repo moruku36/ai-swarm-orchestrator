@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use swarm_orchestrator::manifest::Manifest;
+use swarm_orchestrator::manifest::{Manifest, stages};
 
 const EXAMPLE: &str = include_str!("../examples/research-run.json");
 
@@ -13,7 +13,7 @@ fn with(pointer: &str, value: Value) -> Result<Manifest, String> {
 #[test]
 fn example_is_valid() {
     let m = Manifest::from_json(EXAMPLE).unwrap();
-    let stages = m.stages().unwrap();
+    let stages = stages(&m.tasks).unwrap();
     assert_eq!(
         stages,
         [

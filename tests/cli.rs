@@ -101,3 +101,19 @@ fn solo_first_example_runs_one_worker_and_says_why() {
     assert!(text.contains("solo             Accepted   attempts=1"));
     assert!(text.contains("report           Planned    attempts=0  not needed"));
 }
+
+#[test]
+fn led_example_plans_answers_and_checks() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("s.db");
+    let file = "examples/dots-led.json";
+    let (code, plan) = output(&db, &["plan", file]);
+    assert_eq!(code, Some(0), "{plan}");
+    assert!(plan.contains("the mock lead plans the work, at most 2 times"));
+    assert!(plan.contains("Work:   up to 5 tasks by mock") && !plan.contains("Warning"));
+    let (code, text) = output(&db, &["run", file, "--dry-run"]);
+    assert_eq!(code, Some(0), "{text}");
+    assert!(text.contains("dots-1           Accepted   attempts=1  asked for read-1, read-2"));
+    assert!(text.contains("dots-2           Accepted   attempts=1  gave the answer"));
+    assert!(text.contains("dots-check       Accepted   attempts=1"));
+}
