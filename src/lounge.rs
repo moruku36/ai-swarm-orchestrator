@@ -13,7 +13,7 @@ use crate::adapter::{
     Adapter, Capabilities, Collected, Handle, SubmitError, TaskRequest, WorkerStatus,
 };
 use crate::clock::Clock;
-use crate::lead::Brief;
+use crate::lead::{Brief, MAX_OUTPUT_CHARS, MAX_ROLE_CHARS};
 use crate::manifest::{LOUNGE_ADAPTER, Lounge};
 use crate::report::clean;
 use crate::{Error, Result, sha256_hex};
@@ -593,10 +593,12 @@ fn lead_format(brief: &Brief) -> String {
 - `depends_on` gives a worker the results of other tasks: ones in this plan, or accepted earlier ones. Tasks without it run at the same time.
 - Leave out `sources` to give a worker every source.
 - Limits, models and permissions cannot be set here.
-
-To give the final answer:
-
+- Every worker answers in the same fixed format: claims, each with source ids and one exact quote, then limitations and open questions. Say what to report, not which fields or JSON to use.
 "#;
+        out += &format!(
+            "- `role` has at most {MAX_ROLE_CHARS} characters and `output` at most {MAX_OUTPUT_CHARS}. \
+             A longer plan is sent back.\n\nTo give the final answer:\n\n"
+        );
     }
     out += r#"```json
 {

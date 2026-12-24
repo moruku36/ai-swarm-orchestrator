@@ -13,8 +13,8 @@ use crate::manifest::{
 use crate::state::{RunState, TaskState};
 use crate::verifier::{self, WorkerOutput};
 
-const MAX_ROLE_CHARS: usize = 200;
-const MAX_OUTPUT_CHARS: usize = 2_000;
+pub(crate) const MAX_ROLE_CHARS: usize = 200;
+pub(crate) const MAX_OUTPUT_CHARS: usize = 2_000;
 
 /// What the lead returns each time it is asked. Untrusted data, like any
 /// worker output: it has no field for limits, models or permissions.

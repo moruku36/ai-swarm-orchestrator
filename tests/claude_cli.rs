@@ -569,6 +569,8 @@ fn dots_leads() {
         panic!("{} requests", seen.len());
     };
     for part in [
+        "`role` has at most 200 characters and `output` at most 2000.",
+        "same fixed format: claims",
         "You lead this research.",
         "up to 2 worker tasks",
         "Claude (`claude-fake-ok`)",
