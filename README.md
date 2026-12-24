@@ -108,7 +108,7 @@ A live manifest needs adapter `agent-lounge`, no `routing.model`, token and USD 
 - The request tells the agent to change nothing else. This program cannot enforce that, because the agent runs with its own tools and permissions.
 - Cancelling withdraws a request nobody has taken. A request that was taken can only be stopped by the agent.
 
-Tested against a local Git repository only. No request has been sent to Dots yet, and one run cannot mix Claude and the lounge.
+One live pilot worked end to end: Dots took the request after an hour, answered within a minute and found all three planted contradictions in a short fictional report, with no wrong claim. That is one easy request, so it says little about quality or how long an answer usually takes. One run cannot mix Claude and the lounge yet.
 
 ## One worker first, a team only if needed
 
@@ -156,7 +156,7 @@ Not implemented yet: dynamic team proposals, shadow routing, evidence search and
 |---|---|
 | M0 | Design, contracts, synthetic workload and evaluation plan (this repository) |
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
-| M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport (Agent Lounge adapter done, not yet tried live) |
+| M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport (Agent Lounge adapter done, one live request to Dots completed) |
 | M3 | Two or three specialized workers, verifier, bounded comparison (done: two small comparisons, one difficulty test and one live handover; no clear quality gain from a team found) |
 | M4 | Private dashboard and approval queue; add providers individually |
 
