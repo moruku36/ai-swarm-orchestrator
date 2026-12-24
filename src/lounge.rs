@@ -479,7 +479,7 @@ Set `claimed_by: {to}` when you start. Write the answer to `{output}` as one JSO
 ```json\n{{\n  \"claims\": [\n    {{\"text\": \"one finding\", \"sources\": [\"exact source id from the table\"], \"quote\": \"passage copied from that source\"}}\n  ],\n  \"limitations\": [\"gaps and doubts\"],\n  \"open_questions\": []\n}}\n```\n\n\
 - Every claim needs at least one source id. If it is not an `artifact:` id, it also needs one contiguous quote of 20 to 300 characters copied exactly from that file.\n\
 - Put statements such as \"nothing else was found\" in `limitations`, because nothing can be quoted for them.\n\
-- Commit the JSON file first. Then write its path, size and SHA-256 under Result and set `status: completed`.\n\n\
+- Commit the JSON file first. Then write its path, size and SHA-256 under Result and set `status: completed`, also in this request's row of `{INDEX}`.\n\n\
 A program checks the quotes and the SHA-256. `completed` means submitted, not accepted.\n\n\
 ## Progress\n\n## Result\n",
         from = config.requester,

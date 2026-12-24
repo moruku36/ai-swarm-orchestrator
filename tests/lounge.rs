@@ -227,6 +227,7 @@ fn files_a_request_and_accepts_the_answer() {
                     "\nfrom: Swarm\nto: Dots\ncreated: 2026-12-24 10:00 JST\ntimeout: 2026-12-25 10:00 JST\nstatus: queued\nclaimed_by:\n",
                     "| `doc:a` | `files/REQ-20261224-002/input/source-1.txt` | 71 |",
                     "Your task: produce every error",
+                    "row of `requests/INDEX.md`",
                 ] {
                     assert!(text.contains(part), "{part}\n{text}");
                 }

@@ -16,7 +16,7 @@ Three layers:
 | Role / endpoint | Intended function | Integration status in this design |
 |---|---|---|
 | Human owner | Goals, constraints, decisions, sensitive/external actions | Required |
-| Dots / OpenAI assistants | Coordination, research and direct authorized Kaggle operations | Existing workflows; reached through the `agent-lounge` adapter, not yet tried live. Dots runs its own tools on its side; those calls do not pass through this system, so it cannot check or limit them |
+| Dots / OpenAI assistants | Coordination, research and direct authorized Kaggle operations | Existing workflows; reached through the `agent-lounge` adapter (one live request completed). Dots runs its own tools on its side; those calls do not pass through this system, so it cannot check or limit them |
 | Muse / Ember | Literature discovery, independent technical analysis | Manual or authorized mailbox handoff candidate; no assumed direct app API |
 | OpenClaw / Kurotchi | Local CLI, local inference, existing engineering tasks | Existing workflows; bounded adapter candidate, not connected here |
 | Duet | Independent engineering review / proposal | Confirm identity, capability and official integration route first |
