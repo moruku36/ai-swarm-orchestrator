@@ -7,11 +7,11 @@ use std::process::{Child, Command, Stdio};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use crate::Result;
 use crate::adapter::{
     Adapter, Capabilities, Collected, FAST_POLL, Handle, SubmitError, TaskRequest, WorkerStatus,
 };
 use crate::manifest::{CLAUDE_ADAPTER, MicroUsd, Usage};
+use crate::{Error, Result};
 
 /// The CLI may pass its own cap by one response, so it is told to stop earlier
 /// than the amount reserved.
@@ -87,6 +87,24 @@ impl ClaudeCli {
             dir: tempfile::Builder::new().prefix("swarm-claude-").tempdir()?,
             jobs: Vec::new(),
         })
+    }
+
+    /// Fails if the program cannot be started. Sends nothing, so it can be
+    /// called before hours are spent waiting for a plan that needs it.
+    pub fn check_installed(&self) -> Result<()> {
+        let output = Command::new(&self.program).arg("--version").output();
+        match output {
+            Ok(o) if o.status.success() => Ok(()),
+            Ok(o) => Err(Error::Refused(format!(
+                "{} --version ended with {}",
+                self.program.display(),
+                o.status
+            ))),
+            Err(e) => Err(Error::Refused(format!(
+                "cannot start {}: {e}",
+                self.program.display()
+            ))),
+        }
     }
 
     fn start(&self, request: &TaskRequest) -> std::io::Result<Job> {

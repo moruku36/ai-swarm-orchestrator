@@ -38,11 +38,26 @@ pub fn check(
     dependencies: &BTreeMap<String, String>,
     output: &str,
 ) -> Result<WorkerOutput, String> {
+    check_size(output)?;
+    let parsed: WorkerOutput = serde_json::from_str(output)
+        .map_err(|e| format!("output does not match the evidence schema: {e}"))?;
+    check_claims(sources, snapshots, dependencies, &parsed)?;
+    Ok(parsed)
+}
+
+pub(crate) fn check_size(output: &str) -> Result<(), String> {
     if output.len() > MAX_OUTPUT_BYTES {
         return Err(format!("output exceeds {MAX_OUTPUT_BYTES} bytes"));
     }
-    let parsed: WorkerOutput = serde_json::from_str(output)
-        .map_err(|e| format!("output does not match the evidence schema: {e}"))?;
+    Ok(())
+}
+
+pub(crate) fn check_claims(
+    sources: &[String],
+    snapshots: &BTreeMap<String, String>,
+    dependencies: &BTreeMap<String, String>,
+    parsed: &WorkerOutput,
+) -> Result<(), String> {
     if parsed.claims.is_empty() {
         return Err("no claims returned".into());
     }
@@ -92,7 +107,7 @@ pub fn check(
             }
         }
     }
-    Ok(parsed)
+    Ok(())
 }
 
 /// Ignores line wrapping and typographic quotes, nothing else.

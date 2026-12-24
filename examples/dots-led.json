@@ -1,0 +1,47 @@
+{
+  "schema_version": "0.3-proposal",
+  "run_id": "dots-led-example-001",
+  "mode": "dry_run",
+  "goal": "When do several agents do better than one, according to three public papers?",
+  "data_classification": "public",
+  "sources": [
+    "https://arxiv.org/abs/2411.04468",
+    "https://arxiv.org/abs/2512.08296v3",
+    "https://arxiv.org/abs/2311.17371"
+  ],
+  "budget": {
+    "max_external_calls": 0,
+    "max_paid_usd": 0,
+    "max_total_tokens": 500000,
+    "max_concurrent_workers": 2,
+    "max_review_rounds": 1,
+    "max_runtime_seconds": 300,
+    "reservation_policy": "atomic_reservation_and_reconciliation",
+    "unknown_usage": "hold_reservation"
+  },
+  "routing": {
+    "allow_fallback": false,
+    "adapters": ["mock"],
+    "allow_external_side_effects": false,
+    "mode": "deterministic_baseline_shadow_scoring",
+    "replay_recorded_decisions": true
+  },
+  "lead": {
+    "id": "dots",
+    "adapter": "mock",
+    "max_plans": 2,
+    "workers": {
+      "adapter": "mock",
+      "max_tasks": 5,
+      "limits": { "max_tokens": 50000 }
+    },
+    "final_check": { "max_tokens": 100000 }
+  },
+  "tasks": [],
+  "approval": {
+    "live_run": false,
+    "publish": false,
+    "change_permissions": false,
+    "submit": false
+  }
+}

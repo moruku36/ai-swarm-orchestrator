@@ -13,6 +13,10 @@
 
 No claim of reproduction or production gains. SMAT reports improvements on ProgramBench under its own conditions; our policy-constrained adaptation is not identical.
 
+## Status
+
+Implemented: the lead (Dots) changes the plan while a run goes on, at most as often as the owner approved; accepted results stay; each change is one event with all its tasks; replay reuses it. See [Dots leads](architecture.en.md#2d-dots-leads-implemented). Not implemented: proposals from workers, routing scores, evidence search. The rest of this page is design.
+
 ## Runtime contract
 
 ```mermaid

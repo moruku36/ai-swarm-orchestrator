@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use crate::clock::Clock;
+use crate::lead::{Brief, Decision, PlannedTask};
 use crate::manifest::{MOCK_ADAPTER, MicroUsd, TaskSpec, Usage};
 use crate::verifier::{EvidenceClaim, WorkerOutput};
 
@@ -36,6 +37,8 @@ pub struct TaskRequest {
     pub snapshots: BTreeMap<String, String>,
     /// Why the previous attempt was sent back, if it was.
     pub feedback: Option<String>,
+    /// Present if the lead is asked for its next decision.
+    pub lead: Option<Brief>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -106,6 +109,7 @@ pub struct MockAdapter {
     clock: Rc<dyn Clock>,
     delay_ms: u64,
     faults: BTreeMap<(String, u32), Fault>,
+    outputs: BTreeMap<(String, u32), String>,
     jobs: Vec<Job>,
 }
 
@@ -121,6 +125,7 @@ impl MockAdapter {
             clock,
             delay_ms,
             faults: BTreeMap::new(),
+            outputs: BTreeMap::new(),
             jobs: Vec::new(),
         }
     }
@@ -128,6 +133,18 @@ impl MockAdapter {
     pub fn with_fault(mut self, task: &str, attempt: u32, fault: Fault) -> Self {
         self.faults.insert((task.into(), attempt), fault);
         self
+    }
+
+    /// Returns this text instead of the usual output.
+    pub fn with_output(mut self, task: &str, attempt: u32, output: String) -> Self {
+        self.outputs.insert((task.into(), attempt), output);
+        self
+    }
+
+    /// What the lead was told at each of its turns.
+    pub fn briefs(&self) -> Vec<&Brief> {
+        let requests = self.jobs.iter().map(|j| &j.request);
+        requests.filter_map(|r| r.lead.as_ref()).collect()
     }
 
     /// Task IDs in dispatch order.
@@ -226,7 +243,8 @@ impl Adapter for MockAdapter {
             limitations: vec!["Mock output; no source was read.".into()],
             open_questions: Vec::new(),
         };
-        let mut result = None;
+        let key = (request.task.id.clone(), request.attempt);
+        let mut result = self.outputs.get(&key).cloned().map(Ok);
         match fault {
             Some(Fault::Fail) => result = Some(Err("mock worker failed".into())),
             Some(Fault::Malformed) => {
@@ -244,7 +262,11 @@ impl Adapter for MockAdapter {
         }
         Collected {
             result: result.unwrap_or_else(|| {
-                Ok(serde_json::to_string(&output).expect("worker output serializes"))
+                let json = match &request.lead {
+                    Some(brief) => serde_json::to_string(&decide(request, brief, output)),
+                    None => serde_json::to_string(&output),
+                };
+                Ok(json.expect("mock output serializes"))
             }),
             usage,
             models: Vec::new(),
@@ -255,5 +277,28 @@ impl Adapter for MockAdapter {
         if self.fault(&self.job(handle).request) != Some(Fault::IgnoreCancel) {
             self.jobs[handle.0 as usize].cancelled = true;
         }
+    }
+}
+
+/// The mock lead gives each worker one source, then answers.
+fn decide(request: &TaskRequest, brief: &Brief, answer: WorkerOutput) -> Decision {
+    let first = request.dependencies.is_empty() && brief.rejected.is_empty();
+    if !first || brief.room == 0 {
+        return Decision::Answer {
+            reason: "[simulated] the results are enough".into(),
+            answer,
+        };
+    }
+    let sources = request.sources.iter().take(brief.room as usize);
+    let tasks = sources.enumerate().map(|(i, source)| PlannedTask {
+        id: format!("read-{}", i + 1),
+        role: "researcher".into(),
+        output: format!("findings from source {}", i + 1),
+        sources: Some(vec![source.clone()]),
+        depends_on: Vec::new(),
+    });
+    Decision::Plan {
+        reason: "[simulated] one worker for each source".into(),
+        tasks: tasks.collect(),
     }
 }

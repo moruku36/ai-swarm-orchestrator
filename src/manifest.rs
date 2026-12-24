@@ -8,6 +8,8 @@ pub const SCHEMA_VERSION: &str = "0.3-proposal";
 const MAX_TASKS: usize = 64;
 const MAX_WORKERS: u32 = 2;
 const MAX_REVIEW_ROUNDS: u32 = 1;
+const MAX_PLANS: u32 = 3;
+const MAX_LED_TASKS: u32 = 8;
 // Ceilings for the live pilot. A manifest may only ask for less.
 const LIVE_MAX_CALLS: u64 = 12;
 const LIVE_MAX_PAID: MicroUsd = MicroUsd(5_000_000);
@@ -42,6 +44,9 @@ pub struct Manifest {
     /// large for it. If its answer is accepted, the run is complete.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub solo_first: Option<TaskSpec>,
+    /// An agent that plans the work and gives the answer. `tasks` is then empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead: Option<Lead>,
     pub tasks: Vec<TaskSpec>,
     pub approval: Approval,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -168,6 +173,31 @@ pub struct TaskSpec {
     /// Host-wide exclusive resources, e.g. `gpu:strata`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exclusive_resources: Vec<String>,
+}
+
+/// The approved room for an agent that decides the tasks itself.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lead {
+    /// Its decisions become tasks `<id>-1`, `<id>-2` and so on.
+    pub id: String,
+    pub adapter: String,
+    /// How often it may ask for work before it must answer.
+    pub max_plans: u32,
+    pub workers: Workers,
+    /// Limits of a worker that checks the final answer. Absent: no check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_check: Option<TaskLimits>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Workers {
+    pub adapter: String,
+    /// Over all plans together.
+    pub max_tasks: u32,
+    /// For each attempt of each task.
+    pub limits: TaskLimits,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -364,36 +394,18 @@ impl Manifest {
     /// Worst case for one attempt of every task. A solo task that hands over
     /// has also used its revisions.
     pub fn planned_usage(&self) -> Usage {
+        if let Some(lead) = &self.lead {
+            let turns = (0..=lead.max_plans).map(|_| lead.turn_limits());
+            let workers = (0..lead.workers.max_tasks).map(|_| lead.workers.limits);
+            return turns
+                .chain(workers)
+                .chain(lead.final_check)
+                .fold(Usage::default(), |sum, l| sum.plus(l.as_usage()));
+        }
         let solo = self.solo_first.iter();
         let solo = solo.flat_map(|t| (0..=self.budget.max_review_rounds).map(move |_| t));
         solo.chain(&self.tasks)
             .fold(Usage::default(), |sum, t| sum.plus(t.limits.as_usage()))
-    }
-
-    /// Tasks grouped by dependency depth. Errors name the tasks on or behind a cycle.
-    pub fn stages(&self) -> std::result::Result<Vec<Vec<String>>, Vec<String>> {
-        let mut pending: BTreeMap<&str, &TaskSpec> =
-            self.tasks.iter().map(|t| (t.id.as_str(), t)).collect();
-        let mut done = BTreeSet::new();
-        let mut stages = Vec::new();
-        while !pending.is_empty() {
-            let stage: Vec<String> = self
-                .tasks
-                .iter()
-                .filter(|t| pending.contains_key(t.id.as_str()))
-                .filter(|t| t.depends_on.iter().all(|d| done.contains(d)))
-                .map(|t| t.id.clone())
-                .collect();
-            if stage.is_empty() {
-                return Err(pending.keys().map(|k| k.to_string()).collect());
-            }
-            for id in &stage {
-                pending.remove(id.as_str());
-                done.insert(id.clone());
-            }
-            stages.push(stage);
-        }
-        Ok(stages)
     }
 
     fn require_claude(&self, require: &mut impl FnMut(bool, String)) {
@@ -414,14 +426,16 @@ impl Manifest {
             model.is_some_and(|m| m.starts_with("claude-") && valid_id(m)),
             "routing.model must be an exact Claude model ID in a live run".into(),
         );
-        for t in self.all_tasks() {
-            let l = &t.limits;
+        let lead = self.lead.iter().flat_map(|l| {
+            let check = l.final_check.iter().map(|c| ("lead.final_check".into(), c));
+            check.chain([("lead.workers".into(), &l.workers.limits)])
+        });
+        let tasks = self.all_tasks();
+        let tasks = tasks.map(|t| (format!("task '{}'", t.id), &t.limits));
+        for (name, l) in tasks.chain(lead) {
             require(
                 l.max_external_calls == 1 && l.max_tokens > 0 && l.max_paid.0 > 0,
-                format!(
-                    "task '{}': a live task needs max_external_calls 1 and token and USD limits",
-                    t.id
-                ),
+                format!("{name}: a live task needs max_external_calls 1 and token and USD limits"),
             );
         }
     }
@@ -456,6 +470,9 @@ impl Manifest {
             self.solo_first.is_none(),
             "solo_first is not supported by the agent-lounge adapter".into(),
         );
+    }
+
+    fn require_mailbox(&self, require: &mut impl FnMut(bool, String)) {
         let Some(lounge) = &self.routing.lounge else {
             require(false, "routing.lounge is required".into());
             return;
@@ -475,9 +492,47 @@ impl Manifest {
         }
         require(
             lounge.timeout_hours >= 1
-                && lounge.timeout_hours.saturating_mul(3600) <= b.max_runtime_seconds,
+                && lounge.timeout_hours.saturating_mul(3600) <= self.budget.max_runtime_seconds,
             "routing.lounge.timeout_hours must be at least 1 and end within max_runtime_seconds"
                 .into(),
+        );
+    }
+
+    fn require_lead(&self, lead: &Lead, require: &mut impl FnMut(bool, String)) {
+        let (planner, worker) = match self.mode {
+            Mode::DryRun => (MOCK_ADAPTER, MOCK_ADAPTER),
+            Mode::Live => (LOUNGE_ADAPTER, CLAUDE_ADAPTER),
+        };
+        require(
+            lead.adapter == planner && lead.workers.adapter == worker,
+            format!(
+                "lead.adapter must be '{planner}' and lead.workers.adapter '{worker}' in this mode"
+            ),
+        );
+        require(
+            valid_id(&lead.id) && lead.id.len() <= 32,
+            "lead.id must be 1-32 characters of [A-Za-z0-9._-]".into(),
+        );
+        require(
+            (1..=MAX_PLANS).contains(&lead.max_plans),
+            format!("lead.max_plans must be 1-{MAX_PLANS}"),
+        );
+        require(
+            (1..=MAX_LED_TASKS).contains(&lead.workers.max_tasks),
+            format!("lead.workers.max_tasks must be 1-{MAX_LED_TASKS}"),
+        );
+        require(
+            self.tasks.is_empty() && self.solo_first.is_none(),
+            "a run with a lead must have empty tasks and no solo_first; the lead decides".into(),
+        );
+        let least = lead.reserve(self.budget.max_review_rounds);
+        let least = least.plus(lead.turn_limits().as_usage());
+        let least = least.plus(lead.workers.limits.as_usage());
+        require(
+            least.fits_within(self.budget.limit()),
+            format!(
+                "the budget cannot pay for a plan, one worker, the answer and its check: {least}"
+            ),
         );
     }
 
@@ -510,7 +565,7 @@ impl Manifest {
         );
         let b = &self.budget;
         let r = &self.routing;
-        let adapter = match self.mode {
+        let adapters: &[&str] = match self.mode {
             Mode::DryRun => {
                 require(
                     b.max_external_calls == 0,
@@ -520,10 +575,9 @@ impl Manifest {
                     b.max_paid.0 == 0,
                     "budget.max_paid_usd must be 0 in a dry run".into(),
                 );
-                MOCK_ADAPTER
+                &[MOCK_ADAPTER]
             }
             Mode::Live => {
-                let lounge = r.adapters == [LOUNGE_ADAPTER];
                 require(
                     (1..=LIVE_MAX_CALLS).contains(&b.max_external_calls),
                     format!("budget.max_external_calls must be 1-{LIVE_MAX_CALLS} in a live run"),
@@ -534,15 +588,24 @@ impl Manifest {
                         format!("source '{s}' needs an entry in source_snapshots"),
                     );
                 }
-                if lounge {
+                if self.lead.is_some() {
+                    self.require_claude(&mut require);
+                    self.require_mailbox(&mut require);
+                    &[LOUNGE_ADAPTER, CLAUDE_ADAPTER]
+                } else if r.adapters == [LOUNGE_ADAPTER] {
                     self.require_lounge(&mut require);
-                    LOUNGE_ADAPTER
+                    self.require_mailbox(&mut require);
+                    &[LOUNGE_ADAPTER]
                 } else {
                     self.require_claude(&mut require);
-                    CLAUDE_ADAPTER
+                    &[CLAUDE_ADAPTER]
                 }
             }
         };
+        let uses_lounge = adapters.contains(&LOUNGE_ADAPTER);
+        if let Some(lead) = &self.lead {
+            self.require_lead(lead, &mut require);
+        }
         for f in &self.source_snapshots {
             require(
                 self.sources.contains(&f.source),
@@ -558,7 +621,7 @@ impl Manifest {
             format!("budget.max_review_rounds must be at most {MAX_REVIEW_ROUNDS}"),
         );
         // An agent that reads its mailbox a few times a day needs longer.
-        let max_runtime = if adapter == LOUNGE_ADAPTER {
+        let max_runtime = if uses_lounge {
             LOUNGE_MAX_RUNTIME
         } else {
             MAX_RUNTIME
@@ -568,7 +631,7 @@ impl Manifest {
             format!("budget.max_runtime_seconds must be 1-{max_runtime}"),
         );
         require(
-            r.lounge.is_none() || adapter == LOUNGE_ADAPTER,
+            r.lounge.is_none() || uses_lounge,
             "routing.lounge is only for the agent-lounge adapter".into(),
         );
         require(
@@ -584,8 +647,8 @@ impl Manifest {
             "routing.replay_recorded_decisions must be true".into(),
         );
         require(
-            r.adapters == [adapter],
-            format!("routing.adapters must be [\"{adapter}\"] in this mode"),
+            r.adapters == adapters,
+            format!("routing.adapters must be {adapters:?} in this mode"),
         );
         let a = &self.approval;
         require(
@@ -616,7 +679,7 @@ impl Manifest {
         }
 
         require(
-            (1..=MAX_TASKS).contains(&self.tasks.len()),
+            self.lead.is_some() || (1..=MAX_TASKS).contains(&self.tasks.len()),
             format!("tasks must contain 1-{MAX_TASKS} entries"),
         );
         let ids: BTreeSet<&str> = self.tasks.iter().map(|t| t.id.as_str()).collect();
@@ -677,7 +740,7 @@ impl Manifest {
             .tasks
             .iter()
             .all(|t| t.depends_on.iter().all(|d| ids.contains(d.as_str())));
-        if deps_known && let Err(stuck) = self.stages() {
+        if deps_known && let Err(stuck) = stages(&self.tasks) {
             require(
                 false,
                 format!("dependency cycle involving: {}", stuck.join(", ")),
@@ -690,6 +753,29 @@ impl Manifest {
             Err(Error::InvalidManifest(problems))
         }
     }
+}
+
+/// Tasks grouped by dependency depth. Dependencies outside `tasks` count as
+/// done. Errors name the tasks on or behind a cycle.
+pub fn stages(tasks: &[TaskSpec]) -> std::result::Result<Vec<Vec<String>>, Vec<String>> {
+    let mut pending: BTreeSet<&str> = tasks.iter().map(|t| t.id.as_str()).collect();
+    let mut stages = Vec::new();
+    while !pending.is_empty() {
+        let stage: Vec<String> = tasks
+            .iter()
+            .filter(|t| pending.contains(t.id.as_str()))
+            .filter(|t| t.depends_on.iter().all(|d| !pending.contains(d.as_str())))
+            .map(|t| t.id.clone())
+            .collect();
+        if stage.is_empty() {
+            return Err(pending.iter().map(|k| k.to_string()).collect());
+        }
+        for id in &stage {
+            pending.remove(id.as_str());
+        }
+        stages.push(stage);
+    }
+    Ok(stages)
 }
 
 /// Rough on purpose: about four ASCII characters or one other character each.
@@ -705,6 +791,6 @@ pub(crate) fn valid_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 
-fn all_unique(items: &[String]) -> bool {
+pub(crate) fn all_unique(items: &[String]) -> bool {
     items.iter().collect::<BTreeSet<_>>().len() == items.len()
 }

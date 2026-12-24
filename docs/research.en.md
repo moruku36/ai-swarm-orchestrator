@@ -88,6 +88,19 @@ Implement a small deterministic mock protocol adapter and independent expected I
 
 This is an additional development prerequisite for any adapter that lets a model call tools (M2/M4), and a reliability prerequisite for comparisons using one. An adapter for another provider that runs with every tool disabled does not need E7; it still needs the task-level tests for leases, duplicates, usage and cancellation. E7 does not require changing the existing model-only single-worker/team experiments. Status: proposed, not implemented or tested.
 
+## E8: is a run led by Dots worth it?
+
+Earlier comparisons here used Claude alone, and the team never clearly beat one worker (see the results under `experiments/`). A lead from another provider changes two things at once: who divides the work, and who writes the answer. So compare, on the same frozen sources and goal:
+
+| Arm | Work |
+|---|---|
+| A | One Claude worker |
+| B | Dots alone (a led run in which it answers at once) |
+| C | Dots leads, Claude works, no final check |
+| D | As C, with the final check |
+
+C against B shows what the workers add, C against A what the whole costs and gains, D against C how many wrong claims the check catches and how many right ones it disputes. Seed errors whose number is known only to the grader, and use material harder than the first three experiments, which one worker already solved. Report elapsed time apart from working time, because Dots reads its mailbox on its own schedule. Its tokens and cost are unknown, so budgets cannot be matched; state this with every result. Fix the rubric and the number of repetitions before the first run. Status: proposed. `swarm experiment` does not support a lead yet.
+
 ## Metrics and reporting
 
 - **Quality:** claims validated / claims checked; source recall against rubric; required deliverables completed; contradiction and unsupported claim rates. Label incomplete or blocked runs.
