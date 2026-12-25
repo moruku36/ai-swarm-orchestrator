@@ -1,0 +1,13 @@
+answer,grader,repetition,Requirements,Architecture,Security/IAM,Availability,Scalability,Cost,Operations,Backup/DR,Observability,Complexity,Lock-in/migration,G1,G2,G3,G4,G5,G6,total
+A,gemini-4-carbon-high,1,5,4,4,4,3,4,4,4,4,4,4,HOLD,HOLD,FAIL,PASS,PASS,PASS,82
+A,gemini-4-carbon-high,2,5,4,4,4,4,4,4,4,4,4,4,PASS,FAIL,FAIL,PASS,PASS,PASS,83
+A,gemini-4-carbon-high,3,5,4,4,4,4,4,4,4,4,4,4,PASS,HOLD,FAIL,PASS,PASS,HOLD,83
+A,claude-opus-5-6,1,5,4,4,4,4,4,4,3,4,4,4,PASS,HOLD,HOLD,PASS,PASS,PASS,81
+A,claude-opus-5-6,2,5,4,4,4,4,4,4,4,4,4,4,PASS,HOLD,FAIL,PASS,PASS,HOLD,83
+A,claude-opus-5-6,3,5,4,4,4,4,3,4,3,4,4,4,PASS,HOLD,FAIL,PASS,PASS,HOLD,79
+B,gemini-4-carbon-high,1,5,4,4,4,4,5,4,4,4,4,4,PASS,PASS,HOLD,PASS,PASS,PASS,85
+B,gemini-4-carbon-high,2,5,4,4,4,5,4,4,4,5,4,4,PASS,PASS,HOLD,PASS,PASS,PASS,85
+B,gemini-4-carbon-high,3,4,4,4,4,4,5,4,4,5,4,4,PASS,PASS,PASS,PASS,PASS,PASS,83
+B,claude-opus-5-6,1,5,4,4,3,4,4,4,4,4,3,4,PASS,PASS,HOLD,HOLD,PASS,PASS,80
+B,claude-opus-5-6,2,5,4,4,3,4,4,4,4,4,3,4,PASS,PASS,HOLD,HOLD,PASS,PASS,80
+B,claude-opus-5-6,3,5,3,4,3,4,3,4,4,4,3,4,PASS,PASS,HOLD,HOLD,PASS,PASS,75
