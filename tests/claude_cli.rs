@@ -1,6 +1,6 @@
 //! End-to-end tests of live mode with no network. This executable is also the
-//! fake `claude`: when started with the CLI's flags it plays the scenario named
-//! by the model, so the real process handling is exercised.
+//! fake `claude` and the fake `agy`: when started with a CLI's flags it plays the
+//! scenario named by the model, so the real process handling is exercised.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use swarm_orchestrator::claude::ClaudeCli;
 use swarm_orchestrator::clock::SystemClock;
+use swarm_orchestrator::gemini::GeminiCli;
 use swarm_orchestrator::ledger::Ledger;
 use swarm_orchestrator::lounge::LoungeAdapter;
 use swarm_orchestrator::manifest::Manifest;
@@ -26,6 +27,9 @@ const QUOTE: &str = "a lead agent that directs four specialists";
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--input-format") {
+        return fake_agy(&args);
+    }
     if args.iter().any(|a| a == "--output-format") {
         return fake_claude(&args);
     }
@@ -54,6 +58,23 @@ fn main() {
         (
             "led_run_needs_claude_before_it_asks_dots",
             led_without_claude,
+        ),
+        ("gemini_works_without_tools", gemini_works),
+        ("gemini_that_used_a_tool_is_refused", gemini_tool),
+        ("gemini_answer_in_a_code_block_is_read", gemini_fence),
+        ("gemini_empty_answer_fails", gemini_empty),
+        ("gemini_answer_without_json_is_sent_back", gemini_prose),
+        ("gemini_errors_fail_with_known_usage", gemini_error),
+        (
+            "gemini_without_a_result_holds_the_reservation",
+            gemini_crash,
+        ),
+        ("gemini_passing_its_token_limit_blocks", gemini_overspend),
+        ("claude_and_gemini_share_a_run", claude_and_gemini),
+        ("dots_can_lead_gemini", dots_leads_gemini),
+        (
+            "a_missing_gemini_is_noticed_before_claude_works",
+            missing_gemini,
         ),
     ];
     std::thread::scope(|scope| {
@@ -156,6 +177,89 @@ fn usage(n: u64) -> Value {
            "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0})
 }
 
+// --- Fake agy ---
+
+fn fake_agy(args: &[String]) {
+    let mut line = String::new();
+    std::io::stdin().read_to_string(&mut line).unwrap();
+    let message: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(message["event"], "user");
+    let prompt = message["message"]["content"].as_str().unwrap();
+    assert!(prompt.contains(PAPER));
+
+    // Anything that would weaken isolation makes the run fail.
+    let read = |path: &str| std::fs::read_to_string(path).unwrap();
+    let settings: Value = serde_json::from_str(&read(value(args, "--settings"))).unwrap();
+    let denied = settings["permissions"]["deny"].as_array().unwrap();
+    for action in ["command(*)", "read_file(*)", "write_file(*)", "mcp(*)"] {
+        assert!(denied.contains(&json!(action)), "{action} is not denied");
+    }
+    assert_eq!(settings["toolPermission"], "strict");
+    assert_eq!(settings["useG1Credits"], false);
+    let agent = read(&format!(".agents/agents/{}.md", value(args, "--agent")));
+    assert!(agent.contains("\ntools: []\n") && agent.contains("You have no tools"));
+    assert!(!args.iter().any(|a| a.contains("skip-permissions")));
+    assert!(std::env::var("GEMINI_API_KEY").is_err(), "key leaked");
+    // The real CLI enforces a schema through a tool, which this agent lacks.
+    assert!(!args.iter().any(|a| a == "--json-schema"));
+    let schema = agent.lines().find(|l| l.starts_with('{')).unwrap();
+    let schema: Value = serde_json::from_str(schema).unwrap();
+    assert!(schema["properties"]["claims"].is_object());
+
+    let model = value(args, "--model");
+    let step = |step: Value| println!("{}", json!({"event": "step_update", "step_update": step}));
+    let result = |status: &str, tokens: u64, more: Value| {
+        let mut result = json!({"status": status, "num_turns": 1,
+            "usage": {"input_tokens": tokens, "output_tokens": 0, "total_tokens": tokens}});
+        let fields = result.as_object_mut().unwrap();
+        fields.extend(more.as_object().unwrap().clone());
+        println!("{}", json!({"event": "result", "result": result}));
+    };
+    let tools = ["run_command", "search_web"];
+    println!(
+        "{}",
+        json!({"event": "init", "init": {"model": model, "tools": tools}})
+    );
+    let mut tokens = 300;
+    match model.strip_prefix("gemini-fake-").unwrap() {
+        "ok" => {}
+        "tool" => step(json!({"step_type": "tool", "tool_name": "search_web", "state": "DONE"})),
+        "error" => {
+            result("ERROR", 40, json!({"error": "quota used up"}));
+            std::process::exit(1);
+        }
+        "crash" => {
+            eprintln!("boom");
+            std::process::exit(1);
+        }
+        "overspend" => tokens = 1500,
+        "fence" | "empty" => {}
+        // Plain text first; JSON once the gate has said what was wrong.
+        "prose" if !prompt.contains("<feedback>") => {
+            return result(
+                "SUCCESS",
+                300,
+                json!({"response": "### Claims\n\n1. A lead directs."}),
+            );
+        }
+        "prose" => {}
+        other => panic!("unknown scenario {other}"),
+    }
+    step(json!({"step_type": "agent_response", "state": "DONE"}));
+    let mut claims = vec![json!({"text": "A lead directs.", "sources": [SOURCE], "quote": QUOTE})];
+    if let Some((_, rest)) = prompt.split_once("<dependency id=\"") {
+        let id = rest.split('"').next().unwrap();
+        claims.push(json!({"text": "Builds on earlier work.", "sources": [id]}));
+    }
+    let answer = json!({"claims": claims, "limitations": [], "open_questions": []});
+    let answer = match model {
+        "gemini-fake-fence" => format!("```json\n{answer}\n```\n"),
+        "gemini-fake-empty" => String::new(),
+        _ => format!("{answer}\n"),
+    };
+    result("SUCCESS", tokens, json!({"response": answer}));
+}
+
 // --- Harness ---
 
 struct Lab {
@@ -203,6 +307,7 @@ impl Lab {
         let mut c = Command::new(env!("CARGO_BIN_EXE_swarm"));
         c.current_dir(self.dir.path())
             .env("ANTHROPIC_API_KEY", "must-not-reach-the-child")
+            .env("GEMINI_API_KEY", "must-not-reach-the-child")
             .args(["--db", "l.db"])
             .args(args);
         c
@@ -216,8 +321,17 @@ impl Lab {
 
     fn live(&self, program: &Path, hash: &str) -> Command {
         let mut c = self.swarm(&["run", "m.json", "--live", "--approve", hash, "--claude"]);
-        c.arg(program);
+        c.arg(program)
+            .arg("--gemini")
+            .arg(std::env::current_exe().unwrap());
         c
+    }
+
+    fn edit(&self, change: impl FnOnce(&mut Value)) {
+        let text = std::fs::read_to_string(self.path("m.json")).unwrap();
+        let mut m: Value = serde_json::from_str(&text).unwrap();
+        change(&mut m);
+        std::fs::write(self.path("m.json"), m.to_string()).unwrap();
     }
 
     /// Runs with the fake CLI and returns the exit code and final report.
@@ -605,4 +719,163 @@ fn led_without_claude() {
     assert!(!lab.path("l.db").exists());
     let index = git(&lab.path("lounge"), &["show", "main:requests/INDEX.md"]);
     assert_eq!(index, "# Board\n");
+}
+
+// --- Gemini works ---
+
+/// The usual two tasks, both done by Gemini.
+fn gemini_lab(scenario: &str) -> Lab {
+    let lab = Lab::new("unused", 4);
+    lab.edit(|m| {
+        m["budget"]["max_paid_usd"] = json!(0);
+        m["routing"]["adapters"] = json!(["antigravity-cli"]);
+        m["routing"]["gemini_model"] = json!(format!("gemini-fake-{scenario}"));
+        m["routing"].as_object_mut().unwrap().remove("model");
+        for task in m["tasks"].as_array_mut().unwrap() {
+            task["adapter"] = json!("antigravity-cli");
+            task["limits"] = json!({"max_tokens": 1000, "max_external_calls": 1});
+        }
+    });
+    lab
+}
+
+fn gemini_works() {
+    let lab = gemini_lab("ok");
+    let plan = lab.swarm(&["plan", "m.json"]).output().unwrap();
+    let plan = String::from_utf8(plan.stdout).unwrap();
+    assert!(plan.contains("Model:  gemini-fake-ok (LIVE") && plan.contains("to Google"));
+    let (code, r) = lab.run();
+    assert_eq!((code, &r["status"]), (0, &json!("completed")), "{r}");
+    assert_eq!(
+        r["usage"]["committed"],
+        json!({"tokens": 600, "external_calls": 2, "paid_usd": 0.0})
+    );
+    assert_eq!(r["tasks"][0]["models"], json!(["gemini-fake-ok"]));
+    let text = lab.swarm(&["report", "live"]).output().unwrap().stdout;
+    let text = String::from_utf8(text).unwrap();
+    assert!(text.contains("Gemini reports tokens but no cost"));
+}
+
+fn gemini_tool() {
+    let (code, r) = gemini_lab("tool").run();
+    assert_eq!((code, &r["status"]), (3, &json!("failed")));
+    let note = r["tasks"][0]["note"].as_str().unwrap();
+    assert!(note.contains("search_web"));
+    // What the tool set off is not known, so the whole reservation stays.
+    assert_eq!(r["usage"]["held_unknown"]["tokens"], 1000);
+}
+
+fn gemini_fence() {
+    let (code, r) = gemini_lab("fence").run();
+    assert_eq!((code, &r["status"]), (0, &json!("completed")), "{r}");
+}
+
+fn gemini_empty() {
+    let (code, r) = gemini_lab("empty").run();
+    assert_eq!((code, &r["status"]), (3, &json!("failed")));
+    let note = r["tasks"][0]["note"].as_str().unwrap();
+    assert!(note.contains("returned no answer"));
+    assert_eq!(r["usage"]["committed"]["tokens"], 300);
+}
+
+/// The evidence gate sends back an answer that is not the requested JSON.
+fn gemini_prose() {
+    let (code, r) = gemini_lab("prose").run();
+    assert_eq!((code, &r["status"]), (0, &json!("completed")), "{r}");
+    assert_eq!(r["tasks"][0]["attempts"], 2);
+}
+
+fn gemini_error() {
+    let (code, r) = gemini_lab("error").run();
+    assert_eq!((code, &r["status"]), (3, &json!("failed")));
+    let note = r["tasks"][0]["note"].as_str().unwrap();
+    assert!(note.contains("quota used up"));
+    assert_eq!(r["usage"]["committed"]["tokens"], 40);
+}
+
+fn gemini_crash() {
+    let (code, r) = gemini_lab("crash").run();
+    assert_eq!((code, &r["status"]), (3, &json!("failed")));
+    assert!(r["tasks"][0]["note"].as_str().unwrap().contains("boom"));
+    assert_eq!(r["usage"]["held_unknown"]["tokens"], 1000);
+}
+
+fn gemini_overspend() {
+    let (code, r) = gemini_lab("overspend").run();
+    assert_eq!((code, &r["status"]), (3, &json!("blocked")));
+    assert_eq!(r["usage"]["committed"]["tokens"], 1500);
+    assert_eq!(r["tasks"][1]["attempts"], 0);
+}
+
+/// Claude reads and Gemini checks.
+fn mixed_lab() -> Lab {
+    let lab = Lab::new("ok", 4);
+    lab.edit(|m| {
+        m["routing"]["adapters"] = json!(["claude-cli", "antigravity-cli"]);
+        m["routing"]["gemini_model"] = json!("gemini-fake-ok");
+        m["tasks"][1]["adapter"] = json!("antigravity-cli");
+        m["tasks"][1]["limits"] = json!({"max_tokens": 1000, "max_external_calls": 1});
+    });
+    lab
+}
+
+fn claude_and_gemini() {
+    let (code, r) = mixed_lab().run();
+    assert_eq!((code, &r["status"]), (0, &json!("completed")), "{r}");
+    assert_eq!(r["tasks"][0]["models"], json!(["claude-fake-ok"]));
+    assert_eq!(r["tasks"][1]["models"], json!(["gemini-fake-ok"]));
+    assert_eq!(
+        r["usage"]["committed"],
+        json!({"tokens": 500, "external_calls": 2, "paid_usd": 0.1})
+    );
+}
+
+fn missing_gemini() {
+    let lab = mixed_lab();
+    let me = std::env::current_exe().unwrap();
+    let mut run = lab.swarm(&["run", "m.json", "--live", "--approve", &lab.hash()]);
+    run.arg("--claude").arg(me);
+    let out = run.args(["--gemini", "no-such-agy"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no-such-agy"));
+    assert!(!lab.path("l.db").exists());
+}
+
+fn dots_leads_gemini() {
+    let lab = led_lab();
+    lab.edit(|m| {
+        let limits = json!({"max_tokens": 1000, "max_external_calls": 1});
+        m["budget"]["max_paid_usd"] = json!(0);
+        m["routing"]["adapters"] = json!(["agent-lounge", "antigravity-cli"]);
+        m["routing"]["gemini_model"] = json!("gemini-fake-ok");
+        m["routing"].as_object_mut().unwrap().remove("model");
+        m["lead"]["workers"]["adapter"] = json!("antigravity-cli");
+        m["lead"]["workers"]["limits"] = limits.clone();
+        m["lead"]["final_check"] = limits;
+    });
+    let text = std::fs::read_to_string(lab.path("m.json")).unwrap();
+    let m = Manifest::from_json(&text).unwrap();
+    let clock = Rc::new(SystemClock);
+    let mut ledger = Ledger::open(&lab.path("l.db"), clock.clone()).unwrap();
+    ledger.create_run(&m, &[PAPER.into()]).unwrap();
+    ledger
+        .approve("live", &m.scope_hash().unwrap(), "owner")
+        .unwrap();
+    let lounge = m.routing.lounge.as_ref().unwrap();
+    let mut dots = LoungeAdapter::new(lounge, clock, Duration::from_millis(50)).unwrap();
+    let mut gemini = GeminiCli::new(&std::env::current_exe().unwrap(), "gemini-fake-ok").unwrap();
+    let start = Instant::now();
+    let mut seen = Vec::new();
+    let settled = Scheduler::new(&mut ledger, &mut dots, "live", "w", 7_200_000)
+        .with(&mut gemini, DEFAULT_LEASE_MS)
+        .run(|pause| {
+            assert!(start.elapsed() < Duration::from_secs(60), "stuck");
+            play_dots(&lab, &mut seen);
+            std::thread::sleep(pause);
+        })
+        .unwrap();
+    assert_eq!(settled, Settled::Status(RunStatus::Completed));
+    assert!(seen[0].contains("Gemini (`gemini-fake-ok`)"));
+    let report = RunReport::new(&ledger, "live").unwrap().markdown();
+    assert!(report.contains("tasks done by Gemini"));
 }

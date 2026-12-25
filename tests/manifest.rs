@@ -156,6 +156,51 @@ fn live_mode_needs_model_snapshots_and_tight_limits() {
 }
 
 #[test]
+fn opus_and_gemini_can_be_chosen() {
+    let mut m = live();
+    m["routing"]["model"] = json!("claude-opus-5-6");
+    Manifest::from_json(&m.to_string()).unwrap();
+
+    // Gemini does one of the tasks.
+    m["routing"]["adapters"] = json!(["claude-cli", "antigravity-cli"]);
+    m["routing"]["gemini_model"] = json!("gemini-4-carbon-high");
+    m["tasks"][0]["adapter"] = json!("antigravity-cli");
+    m["tasks"][0]["limits"] = json!({"max_tokens": 100, "max_external_calls": 1});
+    Manifest::from_json(&m.to_string()).unwrap();
+    for (pointer, value, message) in [
+        ("/routing/gemini_model", json!(null), "gemini_model"),
+        ("/routing/gemini_model", json!("carbon"), "gemini_model"),
+        (
+            "/routing/gemini_model",
+            json!("gemini-pro-orchestrator"),
+            "gemini_model",
+        ),
+        ("/routing/adapters", json!(["claude-cli"]), "adapters"),
+        ("/tasks/0/limits/max_paid_usd", json!(0.1), "no USD limit"),
+        ("/tasks/0/limits/max_tokens", json!(0), "token limit"),
+        ("/tasks/0/adapter", json!("claude-cli"), "only for"),
+    ] {
+        let mut m = m.clone();
+        m.pointer_mut(pointer.rsplit_once('/').unwrap().0).unwrap()
+            [pointer.rsplit_once('/').unwrap().1] = value;
+        let error = Manifest::from_json(&m.to_string()).unwrap_err().to_string();
+        assert!(error.contains(message), "{pointer}: {error}");
+    }
+
+    // Gemini alone: there is no cost to limit, and no Claude model to name.
+    m["routing"]["adapters"] = json!(["antigravity-cli"]);
+    for t in m["tasks"].as_array_mut().unwrap() {
+        t["adapter"] = json!("antigravity-cli");
+        t["limits"] = json!({"max_tokens": 100, "max_external_calls": 1});
+    }
+    let error = Manifest::from_json(&m.to_string()).unwrap_err().to_string();
+    assert!(error.contains("max_paid_usd must be 0") && error.contains("routing.model"));
+    m["budget"]["max_paid_usd"] = json!(0);
+    m["routing"].as_object_mut().unwrap().remove("model");
+    Manifest::from_json(&m.to_string()).unwrap();
+}
+
+#[test]
 fn solo_first_and_task_sources_are_validated() {
     let solo_example = include_str!("../examples/solo-first.json");
     let original: Value = serde_json::from_str(solo_example).unwrap();

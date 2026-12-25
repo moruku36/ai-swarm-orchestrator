@@ -21,7 +21,8 @@ Three layers:
 | OpenClaw / Kurotchi | Local CLI, local inference, existing engineering tasks | Existing workflows; bounded adapter candidate, not connected here |
 | Duet | Independent engineering review / proposal | Confirm identity, capability and official integration route first |
 | Claude | **Worker** for Dots, and independent check of its answer | Connected through the `claude-cli` adapter, without tools |
-| Codex, Gemini | Implementation, debugging, distinct review perspectives | Official supported CLI/API or explicit handoff, individually validated |
+| Gemini | Second **worker** or checker, from another provider than Dots and Claude | Connected through the `antigravity-cli` adapter; tools are denied and an answer that used one is refused |
+| Codex | Implementation, debugging, distinct review perspectives | Official supported CLI/API or explicit handoff, individually validated |
 | Sakana Fugu Max v2 | Large research assignments | Candidate existing authorized CLI; exact model/effort recorded |
 | Meta API / Muse Ember 1.1 | Medium research assignments | Only verified model and allowed account route |
 | Strata Qwen4 / Nemo | Small local research, offline processing, benchmarking | Qwen4 is default small-research candidate; Nemo requires explicit selection; exclusive GPU lease |
@@ -71,7 +72,7 @@ See [Adaptive management](adaptive-management.en.md). Record worker-originated r
 
 **Budget.** Before a worker starts, enough must remain for Dots' next turn and the check, including one revision of each. Dots is offered only as many tasks as the remaining budget covers.
 
-**Independence.** The checker comes from a different provider than the author of the answer and sees the answer and the sources, but not the worker results. This is one advisory opinion, not proof, and one that shares possible errors with the workers, since both are Claude.
+**Independence.** The checker comes from a different provider than the author of the answer and sees the answer and the sources, but not the worker results. This is one advisory opinion, not proof, and one that shares possible errors with the workers, since the same model does both (Claude or Gemini).
 
 **Dividing the check.** `check_tasks` (default 1) splits the sources into that many parts of similar length. Each `<id>-check-N` receives the whole answer but only its own sources, and judges only what they cover. The first one also takes claims that cite nothing but worker results. All of them, and one revision, are part of the budget that is set aside. A failed check does not fail the run: the answer stays, the other checks continue, and the owner decides whether to repeat it. The cost of dividing is that no checker compares sources with each other.
 
@@ -137,7 +138,7 @@ M1: Rust, SQLite WAL, JSON event/manifest contracts, CLI and fake workers; no da
 
 **Language decision (2026-12-23):** the earlier draft specified the Python 3 standard library. The owner chose Rust because typed states and exhaustive matching catch unhandled transitions at compile time, and the lab host needs only one executable. The costs are a compiler toolchain and a few third-party crates (`rusqlite`, `serde`, `clap`, `sha2`, `thiserror`). Types do not prove budget or lease rules; those rely on SQLite transactions and failure-injection tests. Adapters may later run as separate processes exchanging JSON, so they can use any language.
 
-**Live pilot (M2):** a manifest never grants approval. The owner approves one exact scope, including its limits, by passing its hash to `swarm run --live --approve`; the approval is recorded as an event and the ledger refuses to dispatch without it. The first adapter runs the Claude Code CLI as a child process with no tools, a pinned model and an environment allowlist. One external call means one CLI process. Workers read frozen source snapshots stored in the ledger, and quotes are matched against them.
+**Live pilot (M2):** a manifest never grants approval. The owner approves one exact scope, including its limits, by passing its hash to `swarm run --live --approve`; the approval is recorded as an event and the ledger refuses to dispatch without it. The first adapter runs the Claude Code CLI as a child process with no tools, a pinned model and an environment allowlist. One external call means one CLI process. Workers read frozen source snapshots stored in the ledger, and quotes are matched against them. The second adapter runs the Antigravity CLI for Gemini in the same way. That CLI reports tokens but no cost, so its tasks have no USD limit, and their token limit is checked only after the call.
 
 Interfaces (implemented except the web service):
 - `swarm plan <manifest>` validates and outputs dry-run graph and budget.

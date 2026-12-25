@@ -362,10 +362,6 @@ impl Experiment {
         self.arms[0].template.mode
     }
 
-    pub fn model(&self) -> Option<&str> {
-        self.arms[0].template.routing.model.as_deref()
-    }
-
     /// Every run in execution order. The arm order rotates with each case and
     /// repetition, so drift over time does not favour one arm.
     pub fn runs(&self) -> Vec<PlannedRun<'_>> {
@@ -453,11 +449,12 @@ impl Experiment {
             .collect();
         let _ = writeln!(out, "Order:      {}", order.join(", "));
         if self.mode() == Mode::Live {
+            for destination in self.arms[0].template.routing.destinations() {
+                let _ = writeln!(out, "Model:      {destination}");
+            }
             let _ = writeln!(
                 out,
-                "Model:      {} (LIVE: sends task text and source snapshots to Anthropic)\n\
-                 To approve every run and both caps, run with: --live --approve {}",
-                self.model().unwrap_or("none"),
+                "To approve every run and both caps, run with: --live --approve {}",
                 self.hash
             );
         }
@@ -723,7 +720,7 @@ impl Comparison {
              wording the rubric did not foresee is missed. Unmatched claims meet no rubric item; \
              they are not necessarily wrong. \
              Read the blinded sheet before drawing a conclusion. USD figures are estimates by \
-             the Claude CLI.\n\n## Arms\n\nMedian (min to max) over every started run, including failures.\n\n\
+             the Claude CLI and leave out Gemini.\n\n## Arms\n\nMedian (min to max) over every started run, including failures.\n\n\
              | Arm | Completed | Score | Unmatched claims | USD | Tokens | Seconds |\n|---|---|---|---|---|---|---|\n",
         );
         for a in &self.arms {
