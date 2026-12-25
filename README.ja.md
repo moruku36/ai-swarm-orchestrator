@@ -2,7 +2,7 @@
 
 [English](README.md) | **日本語**
 
-[全体設計](docs/architecture.ja.md) · [研究計画](docs/research.ja.md)
+[全体設計](docs/architecture.ja.md) · [研究計画](docs/research.ja.md) · [実験記録](#実験記録)
 
 > 研究用のツールです（Rust製）。Dotsが研究を指揮し、Claudeが割り当てられた仕事をし、プログラムが本人の決めた上限を守らせます。Dotsが指揮する本番実行は1回完了しました。ただしDotsは作業役を使わずに答えたため、仕事の割り振りは通信なしのテストでしか確かめていません。
 
@@ -210,6 +210,22 @@ swarm experiment sheet experiments/magentic-one/experiment.json   # 構成名を
 複数の文書は`cases`に並べます。
 
 未実装のもの：指揮役やGeminiを含む比較実験、作業役からの提案、シャドー振り分け、証跡検索、共有ボード。
+
+## 実験記録
+
+新しい順です（日付は2026年）。記録は主に英語です。どれも回数の少ない小さな実験なので、限界もあわせて読んでください。
+
+| 日付 | 調べたこと | 結果 |
+|---|---|---|
+| 12-25・26 | [読み方を決めて採点し直すと、AIの採点の割れは減るか](experiments/grading-calibration/fixed-readings/RESULTS.md) | 割れた11か所のうち9か所がそろい、新しく1か所割れた |
+| 12-25 | [同じ答案へのAIの採点は、どれくらい揺れるか](experiments/grading-calibration/RESULTS.md) | 片方の答案は75〜85点に分かれ、順位もモデルで逆になった |
+| 12-25 | [Dotsが割り振る場合と、Claude 1体の比較](experiments/dots-led-comparison/RESULTS.md) | 結論も費用も同じくらいで、1体のほうが速かった |
+| 12-24・25 | [Dotsが指揮する最初の本番実行](experiments/dots-led-trial/RESULTS.md) | 2回目で完了。作業役は使われなかった |
+| 12-24 | [複数の表を突き合わせる課題](experiments/cross-document-reconciliation/LIVE-PILOT.md) | 単体が誤り60個をすべて発見。チームとの比較は行わず |
+| 12-24 | [単体に収まらない資料を、チームに引き継ぐ](experiments/handover-trial/RESULTS.md) | 設計どおり引き継ぎ、誤り10個をすべて発見 |
+| 12-24 | [単体には難しい課題を探す](experiments/hard-tasks/RESULTS.md) | 見つからなかった。単体が誤りをすべて発見 |
+| 12-24 | [仕込んだ誤りを見つける](experiments/error-finding/RESULTS.md) | どの構成も全部発見。チームの費用は約9倍 |
+| 12-24 | [論文1本での、単体とチームの比較](experiments/magentic-one/RESULTS.md) | はっきりした差はなく、チームの費用は約8倍 |
 
 ## 開発段階
 

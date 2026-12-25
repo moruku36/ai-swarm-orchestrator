@@ -2,7 +2,7 @@
 
 **English** | [日本語](README.ja.md)
 
-[Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md)
+[Architecture](docs/architecture.en.md) · [Research plan](docs/research.en.md) · [Experiment records](#experiment-records)
 
 > A research tool in Rust. Dots leads the research, Claude does the assigned work, and the program enforces the owner's limits. One live run led by Dots has completed; Dots answered without using workers, so that step is tested only without network access.
 
@@ -216,6 +216,22 @@ Fourth result: Dots tried six files in which records from several tables must be
 An experiment lists several documents under `cases`.
 
 Not implemented yet: experiments with a lead or with Gemini, proposals from workers, shadow routing, evidence search and the peer board.
+
+## Experiment records
+
+Newest first; all dates are in 2026. These are small experiments with few runs, so read their limits too.
+
+| Date | Question | Result |
+|---|---|---|
+| 25–26 Dec | [Do AI grades agree more once the unclear wordings are decided?](experiments/grading-calibration/fixed-readings/RESULTS.md) | 9 of 11 splits gone, 1 new one |
+| 25 Dec | [How much do AI grades of the same answer vary?](experiments/grading-calibration/RESULTS.md) | 75 to 85 points on one answer; the two models ranked the answers in opposite orders |
+| 25 Dec | [Dots dividing the work, against one Claude worker](experiments/dots-led-comparison/RESULTS.md) | Same conclusion at a similar cost; one worker was faster |
+| 24–25 Dec | [First live runs led by Dots](experiments/dots-led-trial/RESULTS.md) | Completed on the second try, without using workers |
+| 24 Dec | [Combining records from several tables](experiments/cross-document-reconciliation/LIVE-PILOT.md) | One worker found all 60 errors, so no team was compared |
+| 24 Dec | [Handing over to a team when the sources are too large](experiments/handover-trial/RESULTS.md) | Handed over as designed; all 10 errors found |
+| 24 Dec | [Looking for a task that is hard for one worker](experiments/hard-tasks/RESULTS.md) | None found; one worker found every error |
+| 24 Dec | [Finding planted errors](experiments/error-finding/RESULTS.md) | Every arm found all errors; the team cost about 9 times as much |
+| 24 Dec | [One worker and a team on one paper](experiments/magentic-one/RESULTS.md) | No clear gain; the team cost about 8 times as much |
 
 ## Next milestones
 
