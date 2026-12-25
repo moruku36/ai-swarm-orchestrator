@@ -2,7 +2,7 @@
 
 Two live runs on 24 and 25 December 2026. Dots led, `claude-sonnet-5-6` was the worker and checker. The aim was to see whether the whole path works with real agents, not to measure quality.
 
-**The second run completed: Dots answered, the program found every quote in the sources, and a separate Claude task checked the answer. Dots asked for no worker tasks, so handing work from Dots to Claude is still untested live.**
+**The second run completed: Dots answered, the program found every quote in the sources, and a separate Claude task checked the answer. Dots asked for no worker tasks, so handing work from Dots to Claude was not tested here.** A [later run](../dots-led-comparison/RESULTS.md) did that.
 
 ## Question and material
 

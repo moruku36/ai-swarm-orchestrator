@@ -104,9 +104,11 @@ Approval works as in every live run: you approve the hash of the manifest once. 
 - Dots works only from the sources in the manifest. It cannot add new ones during a run.
 - Without `final_check`, the report says that the answer is unchecked.
 
-One live run completed: Dots answered from four short reports and Claude checked the answer, for about 0.09 USD on the Claude side. An earlier attempt failed because our program misread the request file, which is fixed. See the [results](experiments/dots-led-trial/RESULTS.md).
+In the first completed live run, Dots answered from four short reports and Claude checked the answer, for about 0.09 USD on the Claude side. An earlier attempt failed because our program misread the request file, which is fixed. See the [results](experiments/dots-led-trial/RESULTS.md).
 
-Fixed teams, one-worker-first runs and experiments, described below, still work. They are the baselines for finding out whether a run led by Dots is worth its cost. That comparison has not been made.
+Fixed teams, one-worker-first runs and experiments, described below, still work. They are the baselines for finding out whether a run led by Dots is worth its cost.
+
+In a first comparison, Dots divided five papers among Claude workers, and one Claude worker read all five alone. Both answers reached the same overall conclusion at a similar cost on the Claude side, and the single worker was much faster. The checkers objected to fewer claims in Dots' answer, but one run each is too little to call that an advantage. The led run itself ended as failed, because its final check went over budget; the check was repeated separately. See the [results and their limits](experiments/dots-led-comparison/RESULTS.md).
 
 ## Live pilot with Claude (M2)
 
@@ -192,7 +194,7 @@ Not implemented yet: experiments with a lead, proposals from workers, shadow rou
 | M1 | Local dry-run scheduler, append-only event log, fake adapters and replay tests (implemented) |
 | M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport (Agent Lounge adapter done, one live request to Dots completed) |
 | M3 | Two or three specialized workers, verifier, bounded comparison (done: two small comparisons, one difficulty test and one live handover; no clear quality gain from a team found) |
-| M4 | Research led by Dots with Claude as worker and checker (implemented; one live run completed, in which Dots used no workers), then a comparison with one worker |
+| M4 | Research led by Dots with Claude as worker and checker (implemented; tried live with and without workers), then a comparison with one worker (one run each; no clear advantage found) |
 | M5 | Private dashboard and approval queue; add providers individually |
 
 Start with one public-paper investigation, not automatic production changes or competition submissions. All integration and live execution gates remain closed until separately validated.
