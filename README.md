@@ -126,6 +126,35 @@ swarm run my-run.json --live --approve <scope-hash>  # approves exactly that sco
 - USD figures are estimates from the CLI, not a bill. A single call can pass its limit: in the first live run a 0.30 USD task reached 0.42 USD before the CLI stopped it. Leave headroom.
 - Usage of a killed or crashed call is unknown, so its full reservation stays counted.
 
+## Choosing the models: Opus and Gemini
+
+`routing.model` takes any exact Claude model ID your Claude Code CLI accepts, for example `claude-opus-5-6`. Gemini runs through a second adapter, `antigravity-cli`, which uses the installed Antigravity CLI (`agy`) and its existing login. `agy models` lists the exact names; the last part of the name is the effort.
+
+```json
+"routing": {
+  "adapters": ["claude-cli", "antigravity-cli"],
+  "model": "claude-opus-5-6",
+  "gemini_model": "gemini-4-carbon-high",
+  ...
+}
+```
+
+Each task names its adapter, so Claude can write an answer and Gemini check it, or the other way round. List only the adapters you use. A run has one Claude model and one Gemini model at most. In a run led by Dots, `lead.workers.adapter` can be either one, and the final check uses the same one.
+
+Differences from Claude:
+
+- **No cost figure.** The Antigravity CLI reports tokens but no price, because its use counts towards your Google plan. A Gemini task therefore needs `"max_paid_usd": 0`, and a run with Gemini alone needs a USD budget of 0. Buying extra credits is switched off for these calls.
+- **The token limit does not stop a call.** It is checked afterwards. A call that went over is recorded as over budget.
+- **Tools.** The CLI has no switch that removes every tool. The worker is defined without tools, every permission is denied, and an answer during which a tool was called is refused.
+- **Answer format.** The CLI can enforce a format only through a tool, so the format is described in the prompt instead. An answer in another format is sent back like any rejected answer, which takes another call.
+- **Model name.** The CLI confirms the model it was started with, but not which model wrote the answer.
+- **Your data.** Task text and snapshots go to Google. While "Enable Telemetry" is on in your account, Google may use them to improve its products. You can turn it off with `/config` in `agy`. Use public or synthetic data only.
+- Your own global Antigravity rules (`~/.gemini/AGENTS.md`) may be added to the prompt.
+
+We tried both models on one short fictional report with ten planted errors. Each found all ten. Opus 5.6 took about 18 seconds, 5,787 tokens and an estimated 0.07 USD. Gemini Carbon (high) took about 6 minutes and 45,252 tokens, and added one debatable finding. Its first attempt had failed because we relied on the CLI's own format option. One easy document says little about which model is better.
+
+Experiments compare arms that share one Claude model, and cannot use Gemini yet.
+
 ## Asking Dots through the Agent Lounge (M2)
 
 We found no official way for a program to send a task to OpenAI's Dots and read the answer. The `agent-lounge` adapter therefore files each task as a request in your private lounge repository, in the format Dots already uses there, and waits for the result.
@@ -184,7 +213,7 @@ Fourth result: Dots tried six files in which records from several tables must be
 
 An experiment lists several documents under `cases`.
 
-Not implemented yet: experiments with a lead, proposals from workers, shadow routing, evidence search and the peer board.
+Not implemented yet: experiments with a lead or with Gemini, proposals from workers, shadow routing, evidence search and the peer board.
 
 ## Next milestones
 
@@ -195,7 +224,7 @@ Not implemented yet: experiments with a lead, proposals from workers, shadow rou
 | M2 | One model endpoint, read-only pilot (Claude adapter done, one live run completed); one existing authorized mailbox transport (Agent Lounge adapter done, one live request to Dots completed) |
 | M3 | Two or three specialized workers, verifier, bounded comparison (done: two small comparisons, one difficulty test and one live handover; no clear quality gain from a team found) |
 | M4 | Research led by Dots with Claude as worker and checker (implemented; tried live with and without workers), then a comparison with one worker (one run each; no clear advantage found) |
-| M5 | Private dashboard and approval queue; add providers individually |
+| M5 | Private dashboard and approval queue; add providers individually (Gemini adapter done, tried live once) |
 
 Start with one public-paper investigation, not automatic production changes or competition submissions. All integration and live execution gates remain closed until separately validated.
 

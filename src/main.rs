@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::time::Duration;
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use swarm_orchestrator::adapter::{Adapter, MockAdapter};
 use swarm_orchestrator::claude::ClaudeCli;
 use swarm_orchestrator::clock::SystemClock;
@@ -11,9 +11,10 @@ use swarm_orchestrator::event::Resolution;
 use swarm_orchestrator::experiment::{
     Comparison, Experiment, MAX_CONSECUTIVE_FAILURES, load_manifest,
 };
+use swarm_orchestrator::gemini::GeminiCli;
 use swarm_orchestrator::ledger::{CreateOutcome, Ledger};
 use swarm_orchestrator::lounge::LoungeAdapter;
-use swarm_orchestrator::manifest::Mode;
+use swarm_orchestrator::manifest::{Manifest, Mode};
 use swarm_orchestrator::report::{PlanReport, RunReport};
 use swarm_orchestrator::scheduler::{DEFAULT_LEASE_MS, Scheduler, Settled};
 use swarm_orchestrator::state::RunStatus;
@@ -41,6 +42,48 @@ struct Cli {
     command: Command,
 }
 
+/// The installed agents that do the work of live runs.
+#[derive(Args)]
+struct Programs {
+    /// Claude Code executable for live runs
+    #[arg(long, default_value = "claude")]
+    claude: PathBuf,
+    /// Antigravity CLI executable for live runs with Gemini
+    #[arg(long, default_value = "agy")]
+    gemini: PathBuf,
+}
+
+/// An adapter, and how long a claim lasts before it must be renewed.
+type Leased = (Box<dyn Adapter>, u64);
+
+impl Programs {
+    /// An adapter for each model that a live run names; none for a dry run.
+    fn adapters(&self, manifest: &Manifest) -> Result<Vec<Leased>> {
+        let mut adapters: Vec<Leased> = Vec::new();
+        if manifest.mode != Mode::Live {
+            return Ok(adapters);
+        }
+        let routing = &manifest.routing;
+        // A missing program should not show only after others have worked.
+        let several = routing.lounge.is_some() || routing.destinations().len() > 1;
+        if let Some(model) = &routing.model {
+            let claude = ClaudeCli::new(&self.claude, model)?;
+            if several {
+                claude.check_installed()?;
+            }
+            adapters.push((Box::new(claude), DEFAULT_LEASE_MS));
+        }
+        if let Some(model) = &routing.gemini_model {
+            let gemini = GeminiCli::new(&self.gemini, model)?;
+            if several {
+                gemini.check_installed()?;
+            }
+            adapters.push((Box::new(gemini), DEFAULT_LEASE_MS));
+        }
+        Ok(adapters)
+    }
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Validate a manifest and show its stages and budget. Writes nothing
@@ -55,16 +98,15 @@ enum Command {
         /// Simulate with mock workers
         #[arg(long, required_unless_present = "live", conflicts_with = "live")]
         dry_run: bool,
-        /// Send the task text and source snapshots to Claude, to the agent
-        /// lounge named in the manifest, or to both, using your login
+        /// Send the task text and source snapshots to the models and the agent
+        /// lounge named in the manifest, using your logins
         #[arg(long, requires = "approve")]
         live: bool,
         /// Scope hash printed by `swarm plan`. Approves that scope and its limits
         #[arg(long, value_name = "SCOPE_HASH", requires = "live")]
         approve: Option<String>,
-        /// Claude Code executable for live runs
-        #[arg(long, default_value = "claude")]
-        claude: PathBuf,
+        #[command(flatten)]
+        programs: Programs,
         /// Simulated duration of each task
         #[arg(long, default_value_t = 0)]
         mock_delay_ms: u64,
@@ -118,9 +160,8 @@ enum ExperimentCommand {
         /// Hash printed by `swarm experiment plan`. Approves every run and both caps
         #[arg(long, value_name = "HASH", requires = "live")]
         approve: Option<String>,
-        /// Claude Code executable for live runs
-        #[arg(long, default_value = "claude")]
-        claude: PathBuf,
+        #[command(flatten)]
+        programs: Programs,
     },
     /// Compare the arms' scores, cost and time
     Report {
@@ -165,7 +206,7 @@ fn execute(cli: Cli) -> Result<ExitCode> {
             dry_run: _,
             live,
             approve,
-            claude,
+            programs,
             mock_delay_ms,
         } => {
             let (manifest, snapshots) = load_manifest(&manifest)?;
@@ -186,13 +227,7 @@ fn execute(cli: Cli) -> Result<ExitCode> {
                 Some(l) => Some(LoungeAdapter::new(l, clock.clone(), LOUNGE_POLL)?),
                 None => None,
             };
-            let mut claude = match &manifest.routing.model {
-                Some(model) if live => Some(ClaudeCli::new(&claude, model)?),
-                _ => None,
-            };
-            if let (Some(_), Some(claude)) = (&lounge, &claude) {
-                claude.check_installed()?;
-            }
+            let mut adapters = programs.adapters(&manifest)?;
             let mut ledger = Ledger::open(&cli.db, clock.clone())?;
             if ledger.create_run(&manifest, &snapshots)? == CreateOutcome::Resumed {
                 eprintln!("Continuing existing run '{}'", manifest.run_id);
@@ -200,34 +235,21 @@ fn execute(cli: Cli) -> Result<ExitCode> {
             if let Some(hash) = &approve {
                 ledger.approve(&manifest.run_id, hash, "owner")?;
             }
-            let settled = match (lounge, &mut claude) {
-                (Some(mut adapter), claude) => {
-                    eprintln!(
-                        "Waiting for the agent, which may take hours. Stopping this program is \
-                         safe: the same command continues the run."
-                    );
-                    // The lease must outlive this process, or continuing later
-                    // would find the outcome unknown.
-                    let lease_ms = manifest.budget.max_runtime_seconds * 1000;
-                    let worker = format!("local-{}", std::process::id());
-                    let mut scheduler = Scheduler::new(
-                        &mut ledger,
-                        &mut adapter,
-                        &manifest.run_id,
-                        &worker,
-                        lease_ms,
-                    );
-                    if let Some(claude) = claude {
-                        scheduler = scheduler.with(claude, DEFAULT_LEASE_MS);
-                    }
-                    scheduler.run(std::thread::sleep)?
-                }
-                (None, Some(claude)) => drive(&mut ledger, claude, &manifest.run_id)?,
-                (None, None) => {
-                    let mut adapter = MockAdapter::new(clock, mock_delay_ms);
-                    drive(&mut ledger, &mut adapter, &manifest.run_id)?
-                }
-            };
+            if let Some(lounge) = lounge {
+                eprintln!(
+                    "Waiting for the agent, which may take hours. Stopping this program is \
+                     safe: the same command continues the run."
+                );
+                // The lease must outlive this process, or continuing later
+                // would find the outcome unknown.
+                let lease_ms = manifest.budget.max_runtime_seconds * 1000;
+                adapters.insert(0, (Box::new(lounge), lease_ms));
+            }
+            if !live {
+                let mock = MockAdapter::new(clock, mock_delay_ms);
+                adapters.push((Box::new(mock), DEFAULT_LEASE_MS));
+            }
+            let settled = drive(&mut ledger, &mut adapters, &manifest.run_id)?;
             print!(
                 "{}",
                 RunReport::new(&ledger, &manifest.run_id)?.status_text()
@@ -286,8 +308,8 @@ fn execute(cli: Cli) -> Result<ExitCode> {
                 dry_run: _,
                 live,
                 approve,
-                claude,
-            } => return run_experiment(&cli.db, &file, live, approve.as_deref(), &claude),
+                programs,
+            } => return run_experiment(&cli.db, &file, live, approve.as_deref(), &programs),
             ExperimentCommand::Report { file, json } => {
                 let experiment = Experiment::load(&file)?;
                 let comparison = Comparison::new(&experiment, &open_existing(&cli.db)?)?;
@@ -307,9 +329,15 @@ fn execute(cli: Cli) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn drive(ledger: &mut Ledger, adapter: &mut impl Adapter, run_id: &str) -> Result<Settled> {
+/// `adapters` holds at least one, each with the lease of its claims.
+fn drive(ledger: &mut Ledger, adapters: &mut [Leased], run_id: &str) -> Result<Settled> {
     let worker = format!("local-{}", std::process::id());
-    Scheduler::new(ledger, adapter, run_id, &worker, DEFAULT_LEASE_MS).run(std::thread::sleep)
+    let ((first, lease_ms), others) = adapters.split_first_mut().expect("no adapter");
+    let mut scheduler = Scheduler::new(ledger, first.as_mut(), run_id, &worker, *lease_ms);
+    for (adapter, lease_ms) in others {
+        scheduler = scheduler.with(adapter.as_mut(), *lease_ms);
+    }
+    scheduler.run(std::thread::sleep)
 }
 
 fn run_experiment(
@@ -317,7 +345,7 @@ fn run_experiment(
     file: &Path,
     live: bool,
     approve: Option<&str>,
-    claude: &Path,
+    programs: &Programs,
 ) -> Result<ExitCode> {
     let experiment = Experiment::load(file)?;
     if live != (experiment.mode() == Mode::Live) {
@@ -343,15 +371,16 @@ fn run_experiment(
         }
         ledger.create_run(&run.manifest, run.snapshots)?;
         // The scheduler leaves runs that already ended or are blocked untouched.
-        let settled = match &run.manifest.routing.model {
-            Some(model) if live => {
-                let scope = run.manifest.scope_hash()?;
-                let actor = format!("owner, via experiment {}", experiment.hash);
-                ledger.approve(id, &scope, &actor)?;
-                drive(&mut ledger, &mut ClaudeCli::new(claude, model)?, id)?
-            }
-            _ => drive(&mut ledger, &mut MockAdapter::new(clock.clone(), 0), id)?,
-        };
+        let mut adapters = programs.adapters(&run.manifest)?;
+        if live {
+            let scope = run.manifest.scope_hash()?;
+            let actor = format!("owner, via experiment {}", experiment.hash);
+            ledger.approve(id, &scope, &actor)?;
+        } else {
+            let mock = MockAdapter::new(clock.clone(), 0);
+            adapters.push((Box::new(mock), DEFAULT_LEASE_MS));
+        }
+        let settled = drive(&mut ledger, &mut adapters, id)?;
         eprintln!("{id}: {settled:?}");
         if settled == Settled::Status(RunStatus::Completed) {
             failures = 0;

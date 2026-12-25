@@ -20,6 +20,7 @@ const LOUNGE_MAX_RUNTIME: u64 = 7 * 86_400;
 const READS_PER_CALL: u64 = 2;
 pub const MOCK_ADAPTER: &str = "mock";
 pub const CLAUDE_ADAPTER: &str = "claude-cli";
+pub const GEMINI_ADAPTER: &str = "antigravity-cli";
 pub const LOUNGE_ADAPTER: &str = "agent-lounge";
 
 // Every struct rejects unknown fields: a misspelled limit must fail loudly
@@ -126,15 +127,32 @@ pub enum UnknownUsage {
 pub struct Routing {
     pub allow_fallback: bool,
     pub adapters: Vec<String>,
-    /// Exact model ID. Required for live runs.
+    /// Exact Claude model ID. Required for the `claude-cli` adapter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Exact Gemini model ID with its effort, as listed by `agy models`.
+    /// Required for the `antigravity-cli` adapter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gemini_model: Option<String>,
     /// Where requests are filed. Required for the `agent-lounge` adapter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lounge: Option<Lounge>,
     pub allow_external_side_effects: bool,
     pub mode: RoutingMode,
     pub replay_recorded_decisions: bool,
+}
+
+impl Routing {
+    /// Each model of a live run, and who receives the text sent to it.
+    pub fn destinations(&self) -> Vec<String> {
+        let to = |model: &String, company: &str| {
+            format!("{model} (LIVE: sends task text and source snapshots to {company})")
+        };
+        let claude = self.model.iter().map(|m| to(m, "Anthropic"));
+        claude
+            .chain(self.gemini_model.iter().map(|m| to(m, "Google")))
+            .collect()
+    }
 }
 
 /// A Git repository through which agents without an API exchange requests.
@@ -419,34 +437,87 @@ impl Manifest {
             .fold(Usage::default(), |sum, t| sum.plus(t.limits.as_usage()))
     }
 
-    fn require_claude(&self, require: &mut impl FnMut(bool, String)) {
+    /// The installed CLIs that do the work of a live run.
+    fn local_adapters(&self) -> Vec<&'static str> {
+        let used = |name: &str| match &self.lead {
+            Some(lead) => lead.workers.adapter == name,
+            None => self.all_tasks().any(|t| t.adapter == name),
+        };
+        let mut adapters = vec![CLAUDE_ADAPTER, GEMINI_ADAPTER];
+        if adapters.iter().any(|a| used(a)) {
+            adapters.retain(|a| used(a));
+        } else {
+            adapters.truncate(1);
+        }
+        adapters
+    }
+
+    /// The Antigravity CLI reports tokens but no cost. A USD limit on its tasks
+    /// would suggest a control that does not exist.
+    fn require_models(&self, adapters: &[&str], require: &mut impl FnMut(bool, String)) {
         let b = &self.budget;
-        require(
-            b.max_paid.0 > 0 && b.max_paid <= LIVE_MAX_PAID,
-            format!(
-                "budget.max_paid_usd must be above 0 and at most {} in a live run",
-                LIVE_MAX_PAID.0 / 1_000_000
-            ),
-        );
+        let r = &self.routing;
+        if adapters.contains(&CLAUDE_ADAPTER) {
+            require(
+                b.max_paid.0 > 0 && b.max_paid <= LIVE_MAX_PAID,
+                format!(
+                    "budget.max_paid_usd must be above 0 and at most {} in a live run",
+                    LIVE_MAX_PAID.0 / 1_000_000
+                ),
+            );
+            require(
+                r.model
+                    .as_ref()
+                    .is_some_and(|m| m.starts_with("claude-") && valid_id(m)),
+                "routing.model must be an exact Claude model ID in a live run".into(),
+            );
+        } else {
+            require(
+                b.max_paid.0 == 0,
+                format!(
+                    "budget.max_paid_usd must be 0: the {GEMINI_ADAPTER} adapter cannot limit USD"
+                ),
+            );
+            require(
+                r.model.is_none(),
+                "routing.model is only for the claude-cli adapter".into(),
+            );
+        }
+        if adapters.contains(&GEMINI_ADAPTER) {
+            // An orchestrator is several models that share the work.
+            let single = |m: &String| m.starts_with("gemini-") && !m.contains("orchestrator");
+            require(
+                r.gemini_model
+                    .as_ref()
+                    .is_some_and(|m| single(m) && valid_id(m)),
+                "routing.gemini_model must be the exact ID of one Gemini model, \
+                 e.g. gemini-4-carbon-high"
+                    .into(),
+            );
+        }
         require(
             b.max_total_tokens > 0,
             "budget.max_total_tokens is required in a live run".into(),
         );
-        let model = self.routing.model.as_ref();
-        require(
-            model.is_some_and(|m| m.starts_with("claude-") && valid_id(m)),
-            "routing.model must be an exact Claude model ID in a live run".into(),
-        );
         let lead = self.lead.iter().flat_map(|l| {
-            let check = l.final_check.iter().map(|c| ("lead.final_check".into(), c));
-            check.chain([("lead.workers".into(), &l.workers.limits)])
+            let limits = [
+                ("lead.final_check", l.final_check.as_ref()),
+                ("lead.workers", Some(&l.workers.limits)),
+            ];
+            let limits = limits.into_iter();
+            limits.filter_map(|(name, limits)| Some((name.into(), &l.workers.adapter, limits?)))
         });
         let tasks = self.all_tasks();
-        let tasks = tasks.map(|t| (format!("task '{}'", t.id), &t.limits));
-        for (name, l) in tasks.chain(lead) {
+        let tasks = tasks.map(|t| (format!("task '{}'", t.id), &t.adapter, &t.limits));
+        for (name, adapter, l) in tasks.chain(lead) {
+            let (paid, needs) = if adapter == GEMINI_ADAPTER {
+                (l.max_paid.0 == 0, "a token limit and no USD limit")
+            } else {
+                (l.max_paid.0 > 0, "token and USD limits")
+            };
             require(
-                l.max_external_calls == 1 && l.max_tokens > 0 && l.max_paid.0 > 0,
-                format!("{name}: a live task needs max_external_calls 1 and token and USD limits"),
+                l.max_external_calls == 1 && l.max_tokens > 0 && paid,
+                format!("{name}: a live task needs max_external_calls 1 and {needs}"),
             );
         }
     }
@@ -510,14 +581,15 @@ impl Manifest {
     }
 
     fn require_lead(&self, lead: &Lead, require: &mut impl FnMut(bool, String)) {
-        let (planner, worker) = match self.mode {
-            Mode::DryRun => (MOCK_ADAPTER, MOCK_ADAPTER),
-            Mode::Live => (LOUNGE_ADAPTER, CLAUDE_ADAPTER),
+        let (planner, workers) = match self.mode {
+            Mode::DryRun => (MOCK_ADAPTER, &[MOCK_ADAPTER][..]),
+            Mode::Live => (LOUNGE_ADAPTER, &[CLAUDE_ADAPTER, GEMINI_ADAPTER][..]),
         };
         require(
-            lead.adapter == planner && lead.workers.adapter == worker,
+            lead.adapter == planner && workers.contains(&lead.workers.adapter.as_str()),
             format!(
-                "lead.adapter must be '{planner}' and lead.workers.adapter '{worker}' in this mode"
+                "lead.adapter must be '{planner}' and lead.workers.adapter '{}' in this mode",
+                workers.join("' or '")
             ),
         );
         require(
@@ -585,7 +657,7 @@ impl Manifest {
         );
         let b = &self.budget;
         let r = &self.routing;
-        let adapters: &[&str] = match self.mode {
+        let adapters: Vec<&str> = match self.mode {
             Mode::DryRun => {
                 require(
                     b.max_external_calls == 0,
@@ -595,7 +667,7 @@ impl Manifest {
                     b.max_paid.0 == 0,
                     "budget.max_paid_usd must be 0 in a dry run".into(),
                 );
-                &[MOCK_ADAPTER]
+                vec![MOCK_ADAPTER]
             }
             Mode::Live => {
                 require(
@@ -608,17 +680,18 @@ impl Manifest {
                         format!("source '{s}' needs an entry in source_snapshots"),
                     );
                 }
+                let local = self.local_adapters();
                 if self.lead.is_some() {
-                    self.require_claude(&mut require);
+                    self.require_models(&local, &mut require);
                     self.require_mailbox(&mut require);
-                    &[LOUNGE_ADAPTER, CLAUDE_ADAPTER]
+                    [vec![LOUNGE_ADAPTER], local].concat()
                 } else if r.adapters == [LOUNGE_ADAPTER] {
                     self.require_lounge(&mut require);
                     self.require_mailbox(&mut require);
-                    &[LOUNGE_ADAPTER]
+                    vec![LOUNGE_ADAPTER]
                 } else {
-                    self.require_claude(&mut require);
-                    &[CLAUDE_ADAPTER]
+                    self.require_models(&local, &mut require);
+                    local
                 }
             }
         };
@@ -649,6 +722,10 @@ impl Manifest {
         require(
             (1..=max_runtime).contains(&b.max_runtime_seconds),
             format!("budget.max_runtime_seconds must be 1-{max_runtime}"),
+        );
+        require(
+            r.gemini_model.is_none() || adapters.contains(&GEMINI_ADAPTER),
+            format!("routing.gemini_model is only for the {GEMINI_ADAPTER} adapter"),
         );
         require(
             r.lounge.is_none() || uses_lounge,

@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::manifest::{
-    CLAUDE_ADAPTER, LOUNGE_ADAPTER, Lead, Manifest, TaskLimits, TaskSpec, Usage, all_unique,
-    estimate_tokens, stages, valid_id,
+    CLAUDE_ADAPTER, GEMINI_ADAPTER, LOUNGE_ADAPTER, Lead, Manifest, TaskLimits, TaskSpec, Usage,
+    all_unique, estimate_tokens, stages, valid_id,
 };
 use crate::state::{RunState, TaskState};
 use crate::verifier::{self, WorkerOutput};
@@ -214,12 +214,18 @@ impl RunState {
             };
             Some((spec.id.clone(), reason))
         });
+        let routing = &self.manifest.routing;
         Some(Brief {
             room: self.room(),
             plans_left: self.plans_left(),
-            worker: match (lead.workers.adapter.as_str(), &self.manifest.routing.model) {
-                (CLAUDE_ADAPTER, Some(model)) => format!("Claude (`{model}`)"),
-                (other, _) => other.into(),
+            worker: match (
+                lead.workers.adapter.as_str(),
+                &routing.model,
+                &routing.gemini_model,
+            ) {
+                (CLAUDE_ADAPTER, Some(model), _) => format!("Claude (`{model}`)"),
+                (GEMINI_ADAPTER, _, Some(model)) => format!("Gemini (`{model}`)"),
+                (other, ..) => other.into(),
             },
             worker_tokens: lead.workers.limits.max_tokens,
             checked: lead.final_check.is_some(),

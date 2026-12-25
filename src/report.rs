@@ -25,11 +25,27 @@ the claim was not checked by the program. Anyone who can push to the lounge coul
 the agent's part. Review it before relying on it. The agent reports no tokens or cost; USD \
 figures cover the workers only and are estimates by the Claude CLI, not a bill.";
 
+const LED_GEMINI: &str = "Planned and answered by an agent reached through the Agent Lounge, with worker \
+tasks done by Gemini. Every quote was found in the stored source text, but whether the source \
+supports the claim was not checked by the program. Anyone who can push to the lounge could have \
+written the agent's part. Review it before relying on it. The agent reports no tokens or cost, and \
+Gemini reports tokens but no cost.";
+const GEMINI: &str = "Written by an AI model. Every quote was found in the stored source text, but whether \
+the source supports the claim was not checked. Review it before relying on it. Gemini reports \
+tokens but no cost.";
+const CLAUDE_AND_GEMINI: &str = "Written by AI models. Every quote was found in the stored source text, but \
+whether the source supports the claim was not checked. Review it before relying on it. USD figures \
+cover Claude only and are estimates by the Claude CLI, not a bill. Gemini reports tokens but no cost.";
+
 #[derive(Debug, Serialize)]
 pub struct PlanReport {
     pub run_id: String,
     pub mode: Mode,
     pub model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gemini_model: Option<String>,
+    #[serde(skip)]
+    destinations: Vec<String>,
     pub lounge: Option<Lounge>,
     pub scope_hash: String,
     /// Decides the tasks while the run goes on, so there are no stages.
@@ -72,6 +88,8 @@ impl PlanReport {
             run_id: manifest.run_id.clone(),
             mode: manifest.mode,
             model: manifest.routing.model.clone(),
+            gemini_model: manifest.routing.gemini_model.clone(),
+            destinations: manifest.routing.destinations(),
             lounge: manifest.routing.lounge.clone(),
             scope_hash: manifest.scope_hash()?,
             lead: manifest.lead.clone(),
@@ -108,12 +126,10 @@ impl PlanReport {
                 l.worker, l.repository
             );
         }
-        if self.mode == Mode::Live && self.model.is_some() {
-            let _ = writeln!(
-                out,
-                "Model:  {} (LIVE: sends task text and source snapshots to Anthropic)",
-                self.model.as_deref().unwrap_or("none")
-            );
+        if self.mode == Mode::Live {
+            for destination in &self.destinations {
+                let _ = writeln!(out, "Model:  {destination}");
+            }
         }
         if let Some(l) = &self.lead {
             let leader = self.lounge.as_ref().map_or("the mock lead", |a| &a.worker);
@@ -176,6 +192,9 @@ pub struct RunReport {
     pub via_lounge: bool,
     /// Planned and answered by a lead.
     pub led: bool,
+    /// Who wrote this and what was not checked.
+    #[serde(skip)]
+    origin: &'static str,
     /// The task whose output is the answer to the goal, once a lead gave it.
     pub answer_task: Option<String>,
     /// The tasks that check that answer.
@@ -212,6 +231,24 @@ pub struct TaskReport {
     /// For a decision of the lead: its reason and the tasks it asked for.
     pub decision: Option<String>,
     pub output: Option<WorkerOutput>,
+}
+
+fn origin(manifest: &Manifest) -> &'static str {
+    let routing = &manifest.routing;
+    let gemini = routing.gemini_model.is_some();
+    if manifest.mode == Mode::DryRun {
+        SIMULATED
+    } else if manifest.lead.is_some() {
+        if gemini { LED_GEMINI } else { LED }
+    } else if routing.lounge.is_some() {
+        LOUNGE
+    } else {
+        match (gemini, routing.model.is_some()) {
+            (false, _) => LIVE,
+            (true, false) => GEMINI,
+            (true, true) => CLAUDE_AND_GEMINI,
+        }
+    }
 }
 
 impl RunReport {
@@ -279,6 +316,7 @@ impl RunReport {
             simulated: state.manifest.mode == Mode::DryRun,
             via_lounge: state.manifest.routing.lounge.is_some(),
             led: state.manifest.lead.is_some(),
+            origin: origin(&state.manifest),
             answer_task: state.answer.clone(),
             check_tasks: state.checks.clone(),
             goal: state.manifest.goal.clone(),
@@ -337,15 +375,7 @@ impl RunReport {
         let mut out = format!(
             "# Run report: {}\n\n> {}\n\n- Status: {:?}\n- Goal: {}\n- Scope hash: `{}`\n",
             self.run_id,
-            if self.simulated {
-                SIMULATED
-            } else if self.led {
-                LED
-            } else if self.via_lounge {
-                LOUNGE
-            } else {
-                LIVE
-            },
+            self.origin,
             self.status,
             clean(&self.goal),
             self.scope_hash
