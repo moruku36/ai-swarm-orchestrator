@@ -1,10 +1,11 @@
 //! Control plane for multi-agent runs: a local simulation with mock workers,
 //! and capped live runs in which Dots, reached through the owner's Agent Lounge,
-//! leads and Claude or Gemini works.
+//! leads and Claude, Gemini or Codex works.
 
 pub mod adapter;
 pub mod claude;
 pub mod clock;
+pub mod codex;
 pub mod error;
 pub mod event;
 pub mod experiment;

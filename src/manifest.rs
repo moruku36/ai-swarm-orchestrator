@@ -21,6 +21,9 @@ const READS_PER_CALL: u64 = 2;
 pub const MOCK_ADAPTER: &str = "mock";
 pub const CLAUDE_ADAPTER: &str = "claude-cli";
 pub const GEMINI_ADAPTER: &str = "antigravity-cli";
+pub const CODEX_ADAPTER: &str = "codex-cli";
+/// Codex can go higher, but then starts further agents or does not end by itself.
+const CODEX_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh", "max"];
 pub const LOUNGE_ADAPTER: &str = "agent-lounge";
 
 // Every struct rejects unknown fields: a misspelled limit must fail loudly
@@ -134,6 +137,12 @@ pub struct Routing {
     /// Required for the `antigravity-cli` adapter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gemini_model: Option<String>,
+    /// Exact OpenAI model ID and how much it thinks. Both are required for the
+    /// `codex-cli` adapter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codex_model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codex_effort: Option<String>,
     /// Where requests are filed. Required for the `agent-lounge` adapter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lounge: Option<Lounge>,
@@ -151,6 +160,10 @@ impl Routing {
         let claude = self.model.iter().map(|m| to(m, "Anthropic"));
         claude
             .chain(self.gemini_model.iter().map(|m| to(m, "Google")))
+            .chain(self.codex_model.iter().map(|m| {
+                let effort = self.codex_effort.as_deref().unwrap_or("no");
+                to(&format!("{m}, {effort} effort"), "OpenAI")
+            }))
             .collect()
     }
 }
@@ -443,7 +456,7 @@ impl Manifest {
             Some(lead) => lead.workers.adapter == name,
             None => self.all_tasks().any(|t| t.adapter == name),
         };
-        let mut adapters = vec![CLAUDE_ADAPTER, GEMINI_ADAPTER];
+        let mut adapters = vec![CLAUDE_ADAPTER, GEMINI_ADAPTER, CODEX_ADAPTER];
         if adapters.iter().any(|a| used(a)) {
             adapters.retain(|a| used(a));
         } else {
@@ -452,8 +465,8 @@ impl Manifest {
         adapters
     }
 
-    /// The Antigravity CLI reports tokens but no cost. A USD limit on its tasks
-    /// would suggest a control that does not exist.
+    /// Only the Claude CLI reports a cost. A USD limit on the tasks of another
+    /// one would suggest a control that does not exist.
     fn require_models(&self, adapters: &[&str], require: &mut impl FnMut(bool, String)) {
         let b = &self.budget;
         let r = &self.routing;
@@ -475,7 +488,7 @@ impl Manifest {
             require(
                 b.max_paid.0 == 0,
                 format!(
-                    "budget.max_paid_usd must be 0: the {GEMINI_ADAPTER} adapter cannot limit USD"
+                    "budget.max_paid_usd must be 0: only the {CLAUDE_ADAPTER} adapter can limit USD"
                 ),
             );
             require(
@@ -495,6 +508,23 @@ impl Manifest {
                     .into(),
             );
         }
+        if adapters.contains(&CODEX_ADAPTER) {
+            require(
+                r.codex_model
+                    .as_ref()
+                    .is_some_and(|m| m.starts_with("gpt-") && valid_id(m)),
+                "routing.codex_model must be an exact OpenAI model ID, e.g. gpt-6.3-astra".into(),
+            );
+            require(
+                r.codex_effort
+                    .as_ref()
+                    .is_some_and(|e| CODEX_EFFORTS.contains(&e.as_str())),
+                format!(
+                    "routing.codex_effort must be one of: {}",
+                    CODEX_EFFORTS.join(", ")
+                ),
+            );
+        }
         require(
             b.max_total_tokens > 0,
             "budget.max_total_tokens is required in a live run".into(),
@@ -510,10 +540,10 @@ impl Manifest {
         let tasks = self.all_tasks();
         let tasks = tasks.map(|t| (format!("task '{}'", t.id), &t.adapter, &t.limits));
         for (name, adapter, l) in tasks.chain(lead) {
-            let (paid, needs) = if adapter == GEMINI_ADAPTER {
-                (l.max_paid.0 == 0, "a token limit and no USD limit")
-            } else {
+            let (paid, needs) = if adapter == CLAUDE_ADAPTER {
                 (l.max_paid.0 > 0, "token and USD limits")
+            } else {
+                (l.max_paid.0 == 0, "a token limit and no USD limit")
             };
             require(
                 l.max_external_calls == 1 && l.max_tokens > 0 && paid,
@@ -581,6 +611,8 @@ impl Manifest {
     }
 
     fn require_lead(&self, lead: &Lead, require: &mut impl FnMut(bool, String)) {
+        // Not Codex: the worker also checks the answer of the lead, and a check
+        // should come from another company than the answer.
         let (planner, workers) = match self.mode {
             Mode::DryRun => (MOCK_ADAPTER, &[MOCK_ADAPTER][..]),
             Mode::Live => (LOUNGE_ADAPTER, &[CLAUDE_ADAPTER, GEMINI_ADAPTER][..]),
@@ -726,6 +758,13 @@ impl Manifest {
         require(
             r.gemini_model.is_none() || adapters.contains(&GEMINI_ADAPTER),
             format!("routing.gemini_model is only for the {GEMINI_ADAPTER} adapter"),
+        );
+        require(
+            (r.codex_model.is_none() && r.codex_effort.is_none())
+                || adapters.contains(&CODEX_ADAPTER),
+            format!(
+                "routing.codex_model and codex_effort are only for the {CODEX_ADAPTER} adapter"
+            ),
         );
         require(
             r.lounge.is_none() || uses_lounge,

@@ -70,8 +70,8 @@ So far, start with one worker; we have not found a task here that justifies a te
 
 ## Status
 
-- **Working:** simulator, research led by Dots, Claude and Gemini workers, requests to Dots, one worker first, comparisons between a team and one worker.
-- **Not built yet:** private dashboard and approval queue, comparisons with a lead or with Gemini, proposals from workers, shadow routing, evidence search, peer board.
+- **Working:** simulator, research led by Dots, Claude, Gemini and Codex workers, requests to Dots, one worker first, comparisons between a team and one worker.
+- **Not built yet:** private dashboard and approval queue, comparisons with a lead, Gemini or Codex, proposals from workers, shadow routing, evidence search, peer board.
 - **Not planned:** automatic production changes or competition submissions.
 
 The [build plan](docs/architecture.en.md#7-build-plan-and-exit-gates) lists the milestones.

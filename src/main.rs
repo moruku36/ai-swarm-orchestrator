@@ -7,6 +7,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use swarm_orchestrator::adapter::{Adapter, MockAdapter};
 use swarm_orchestrator::claude::ClaudeCli;
 use swarm_orchestrator::clock::SystemClock;
+use swarm_orchestrator::codex::CodexCli;
 use swarm_orchestrator::event::Resolution;
 use swarm_orchestrator::experiment::{
     Comparison, Experiment, MAX_CONSECUTIVE_FAILURES, load_manifest,
@@ -51,6 +52,10 @@ struct Programs {
     /// Antigravity CLI executable for live runs with Gemini
     #[arg(long, default_value = "agy")]
     gemini: PathBuf,
+    /// Codex CLI executable for live runs with Codex. On Windows, name the
+    /// codex.exe itself, not the script that npm installs
+    #[arg(long, default_value = "codex")]
+    codex: PathBuf,
 }
 
 /// An adapter, and how long a claim lasts before it must be renewed.
@@ -79,6 +84,12 @@ impl Programs {
                 gemini.check_installed()?;
             }
             adapters.push((Box::new(gemini), DEFAULT_LEASE_MS));
+        }
+        if let (Some(model), Some(effort)) = (&routing.codex_model, &routing.codex_effort) {
+            let codex = CodexCli::new(&self.codex, model, effort)?;
+            // Always, because it also finds out who would pay.
+            codex.check_ready()?;
+            adapters.push((Box::new(codex), DEFAULT_LEASE_MS));
         }
         Ok(adapters)
     }
