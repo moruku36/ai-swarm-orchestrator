@@ -11,9 +11,6 @@ use crate::verifier::WorkerOutput;
 
 const SIMULATED: &str =
     "SIMULATED: mock workers only. No source was read and no claim below is a research result.";
-const LIVE: &str = "Written by an AI model. Every quote was found in the stored source text, but whether \
-the source supports the claim was not checked. Review it before relying on it. USD figures are \
-estimates by the Claude CLI, not a bill.";
 const LOUNGE: &str = "Written by an agent reached through the Agent Lounge. Every quote was found in the \
 stored source text, but whether the source supports the claim was not checked. Anyone who can push \
 to the lounge could have written it. Review it before relying on it. Tokens and cost are not \
@@ -30,12 +27,6 @@ tasks done by Gemini. Every quote was found in the stored source text, but wheth
 supports the claim was not checked by the program. Anyone who can push to the lounge could have \
 written the agent's part. Review it before relying on it. The agent reports no tokens or cost, and \
 Gemini reports tokens but no cost.";
-const GEMINI: &str = "Written by an AI model. Every quote was found in the stored source text, but whether \
-the source supports the claim was not checked. Review it before relying on it. Gemini reports \
-tokens but no cost.";
-const CLAUDE_AND_GEMINI: &str = "Written by AI models. Every quote was found in the stored source text, but \
-whether the source supports the claim was not checked. Review it before relying on it. USD figures \
-cover Claude only and are estimates by the Claude CLI, not a bill. Gemini reports tokens but no cost.";
 
 #[derive(Debug, Serialize)]
 pub struct PlanReport {
@@ -44,6 +35,10 @@ pub struct PlanReport {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gemini_model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub codex_model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub codex_effort: Option<String>,
     #[serde(skip)]
     destinations: Vec<String>,
     pub lounge: Option<Lounge>,
@@ -89,6 +84,8 @@ impl PlanReport {
             mode: manifest.mode,
             model: manifest.routing.model.clone(),
             gemini_model: manifest.routing.gemini_model.clone(),
+            codex_model: manifest.routing.codex_model.clone(),
+            codex_effort: manifest.routing.codex_effort.clone(),
             destinations: manifest.routing.destinations(),
             lounge: manifest.routing.lounge.clone(),
             scope_hash: manifest.scope_hash()?,
@@ -194,7 +191,7 @@ pub struct RunReport {
     pub led: bool,
     /// Who wrote this and what was not checked.
     #[serde(skip)]
-    origin: &'static str,
+    origin: String,
     /// The task whose output is the answer to the goal, once a lead gave it.
     pub answer_task: Option<String>,
     /// The tasks that check that answer.
@@ -233,22 +230,45 @@ pub struct TaskReport {
     pub output: Option<WorkerOutput>,
 }
 
-fn origin(manifest: &Manifest) -> &'static str {
+fn origin(manifest: &Manifest) -> String {
     let routing = &manifest.routing;
     let gemini = routing.gemini_model.is_some();
     if manifest.mode == Mode::DryRun {
-        SIMULATED
+        SIMULATED.into()
     } else if manifest.lead.is_some() {
-        if gemini { LED_GEMINI } else { LED }
+        if gemini { LED_GEMINI } else { LED }.into()
     } else if routing.lounge.is_some() {
-        LOUNGE
+        LOUNGE.into()
     } else {
-        match (gemini, routing.model.is_some()) {
-            (false, _) => LIVE,
-            (true, false) => GEMINI,
-            (true, true) => CLAUDE_AND_GEMINI,
-        }
+        worked(
+            routing.model.is_some(),
+            gemini,
+            routing.codex_model.is_some(),
+        )
     }
+}
+
+/// The note on a report whose tasks were done by the installed CLIs.
+fn worked(claude: bool, gemini: bool, codex: bool) -> String {
+    let no_cost = match (gemini, codex) {
+        (false, false) => "",
+        (true, false) => " Gemini reports tokens but no cost.",
+        (false, true) => " Codex reports tokens but no cost.",
+        (true, true) => " Gemini and Codex report tokens but no cost.",
+    };
+    let several = [claude, gemini, codex].iter().filter(|used| **used).count() > 1;
+    let authors = if several { "AI models" } else { "an AI model" };
+    let usd = match (claude, several) {
+        (false, _) => "",
+        (true, false) => " USD figures are estimates by the Claude CLI, not a bill.",
+        (true, true) => {
+            " USD figures cover Claude only and are estimates by the Claude CLI, not a bill."
+        }
+    };
+    format!(
+        "Written by {authors}. Every quote was found in the stored source text, but whether the \
+         source supports the claim was not checked. Review it before relying on it.{usd}{no_cost}"
+    )
 }
 
 impl RunReport {

@@ -201,6 +201,43 @@ fn opus_and_gemini_can_be_chosen() {
 }
 
 #[test]
+fn codex_needs_a_model_an_effort_and_no_usd_limit() {
+    let mut m = live();
+    m["routing"]["adapters"] = json!(["claude-cli", "codex-cli"]);
+    m["routing"]["codex_model"] = json!("gpt-6.3-astra");
+    m["routing"]["codex_effort"] = json!("high");
+    m["tasks"][0]["adapter"] = json!("codex-cli");
+    m["tasks"][0]["limits"] = json!({"max_tokens": 100, "max_external_calls": 1});
+    let hash = |m: &Value| {
+        let m = Manifest::from_json(&m.to_string()).unwrap();
+        m.scope_hash().unwrap()
+    };
+    let approved = hash(&m);
+    for (pointer, key, value, message) in [
+        ("/routing", "codex_model", json!(null), "codex_model"),
+        ("/routing", "codex_model", json!("astra"), "codex_model"),
+        ("/routing", "codex_effort", json!(null), "codex_effort"),
+        // This one starts further agents.
+        ("/routing", "codex_effort", json!("ultra"), "codex_effort"),
+        ("/tasks/0", "adapter", json!("claude-cli"), "only for"),
+        (
+            "/tasks/0/limits",
+            "max_paid_usd",
+            json!(0.1),
+            "no USD limit",
+        ),
+    ] {
+        let mut m = m.clone();
+        m.pointer_mut(pointer).unwrap()[key] = value;
+        let error = Manifest::from_json(&m.to_string()).unwrap_err().to_string();
+        assert!(error.contains(message), "{pointer}/{key}: {error}");
+    }
+    // Approval covers how much the model thinks.
+    m["routing"]["codex_effort"] = json!("low");
+    assert_ne!(hash(&m), approved);
+}
+
+#[test]
 fn solo_first_and_task_sources_are_validated() {
     let solo_example = include_str!("../examples/solo-first.json");
     let original: Value = serde_json::from_str(solo_example).unwrap();

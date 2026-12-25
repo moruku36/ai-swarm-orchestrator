@@ -1,5 +1,5 @@
 //! End-to-end tests of live mode with no network. This executable is also the
-//! fake `claude` and the fake `agy`: when started with a CLI's flags it plays the
+//! fake `claude`, `agy` and `codex`: when started with a CLI's flags it plays the
 //! scenario named by the model, so the real process handling is exercised.
 
 use std::io::Read;
@@ -27,6 +27,9 @@ const QUOTE: &str = "a lead agent that directs four specialists";
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).is_some_and(|a| a == "exec" || a == "login") {
+        return fake_codex(&args);
+    }
     if args.iter().any(|a| a == "--input-format") {
         return fake_agy(&args);
     }
@@ -76,6 +79,15 @@ fn main() {
             "a_missing_gemini_is_noticed_before_claude_works",
             missing_gemini,
         ),
+        ("codex_works_without_tools", codex_works),
+        ("codex_that_used_a_tool_is_refused", codex_tool),
+        ("codex_failure_holds_the_reservation", codex_failure),
+        ("codex_without_a_result_holds_the_reservation", codex_crash),
+        ("codex_empty_answer_fails", codex_empty),
+        ("codex_passing_its_token_limit_blocks", codex_overspend),
+        ("codex_needs_a_chatgpt_login", codex_api_key),
+        ("codex_script_is_refused", codex_script),
+        ("three_companies_share_a_run", three_companies),
     ];
     std::thread::scope(|scope| {
         let running: Vec<_> = tests.iter().map(|(n, t)| (n, scope.spawn(t))).collect();
@@ -260,6 +272,105 @@ fn fake_agy(args: &[String]) {
     result("SUCCESS", tokens, json!({"response": answer}));
 }
 
+// --- Fake codex ---
+
+fn fake_codex(args: &[String]) {
+    if args[1] == "login" {
+        assert_eq!(args[2], "status");
+        // Like the real CLI, on stderr.
+        return match std::env::var("FAKE_CODEX_LOGIN") {
+            Ok(login) => eprintln!("{login}"),
+            Err(_) => eprintln!("Logged in using ChatGPT"),
+        };
+    }
+    let mut prompt = String::new();
+    std::io::stdin().read_to_string(&mut prompt).unwrap();
+    assert!(prompt.contains(PAPER));
+
+    // Anything that would weaken isolation makes the run fail.
+    let all = |flag: &str| -> Vec<&str> {
+        let pairs = args.windows(2).filter(|pair| pair[0] == flag);
+        pairs.map(|pair| pair[1].as_str()).collect()
+    };
+    for flag in [
+        "--json",
+        "--ephemeral",
+        "--ignore-user-config",
+        "--strict-config",
+    ] {
+        assert!(args.iter().any(|a| a == flag), "missing {flag}");
+    }
+    assert_eq!(value(args, "--sandbox"), "read-only");
+    for tool in ["shell_tool", "unified_exec", "apps", "code_mode_host"] {
+        assert!(all("--disable").contains(&tool), "{tool} is not disabled");
+    }
+    let config = all("-c");
+    for setting in ["web_search=\"disabled\"", "agents.enabled=false"] {
+        assert!(config.contains(&setting), "missing {setting}");
+    }
+    assert!(config.contains(&"model_reasoning_effort=\"high\""));
+    let instructions = config
+        .iter()
+        .find_map(|c| c.strip_prefix("model_instructions_file="));
+    let instructions: String = serde_json::from_str(instructions.unwrap()).unwrap();
+    let instructions = std::fs::read_to_string(instructions).unwrap();
+    assert!(instructions.contains("You have no tools"));
+    assert!(std::env::var("OPENAI_API_KEY").is_err(), "key leaked");
+    assert!(std::env::var("CODEX_API_KEY").is_err(), "key leaked");
+    assert!(std::fs::read_dir(".").unwrap().next().is_none());
+    // OpenAI refuses a schema with an optional property.
+    let schema = std::fs::read_to_string(value(args, "--output-schema")).unwrap();
+    let schema: Value = serde_json::from_str(&schema).unwrap();
+    let claim = &schema["properties"]["claims"]["items"];
+    for name in claim["properties"].as_object().unwrap().keys() {
+        assert!(claim["required"].as_array().unwrap().contains(&json!(name)));
+    }
+
+    let item = |item: Value| println!("{}", json!({"type": "item.completed", "item": item}));
+    println!("{}", json!({"type": "thread.started", "thread_id": "t"}));
+    // The real CLI warns about the part that was disabled on purpose.
+    item(json!({"type": "error", "message": "Code Mode is unavailable"}));
+    println!("{}", json!({"type": "turn.started"}));
+    let mut input = 250;
+    let scenario = value(args, "--model").strip_prefix("gpt-fake-").unwrap();
+    match scenario {
+        "ok" | "empty" => {}
+        "tool" => item(json!({"type": "command_execution", "command": "ls"})),
+        "failure" => {
+            println!(
+                "{}",
+                json!({"type": "turn.failed", "error": {"message": "usage limit reached"}})
+            );
+            std::process::exit(1);
+        }
+        "crash" => {
+            eprintln!("boom");
+            std::process::exit(1);
+        }
+        "overspend" => input = 1500,
+        other => panic!("unknown scenario {other}"),
+    }
+    item(json!({"type": "reasoning", "text": "thinking"}));
+    let mut claims = vec![json!({"text": "A lead directs.", "sources": [SOURCE], "quote": QUOTE})];
+    for part in prompt.split("<dependency id=\"").skip(1) {
+        let id = part.split('"').next().unwrap();
+        claims.push(json!({"text": "Builds on earlier work.", "sources": [id], "quote": null}));
+    }
+    let answer = json!({"claims": claims, "limitations": [], "open_questions": []});
+    // Only the last message is the answer.
+    item(json!({"type": "agent_message", "text": "Let me read the source."}));
+    let text = match scenario {
+        "empty" => String::new(),
+        _ => answer.to_string(),
+    };
+    item(json!({"type": "agent_message", "text": text}));
+    println!(
+        "{}",
+        json!({"type": "turn.completed", "usage": {"input_tokens": input,
+            "cached_input_tokens": 200, "output_tokens": 50, "reasoning_output_tokens": 30}})
+    );
+}
+
 // --- Harness ---
 
 struct Lab {
@@ -308,6 +419,8 @@ impl Lab {
         c.current_dir(self.dir.path())
             .env("ANTHROPIC_API_KEY", "must-not-reach-the-child")
             .env("GEMINI_API_KEY", "must-not-reach-the-child")
+            .env("OPENAI_API_KEY", "must-not-reach-the-child")
+            .env("CODEX_API_KEY", "must-not-reach-the-child")
             .args(["--db", "l.db"])
             .args(args);
         c
@@ -323,6 +436,8 @@ impl Lab {
         let mut c = self.swarm(&["run", "m.json", "--live", "--approve", hash, "--claude"]);
         c.arg(program)
             .arg("--gemini")
+            .arg(std::env::current_exe().unwrap())
+            .arg("--codex")
             .arg(std::env::current_exe().unwrap());
         c
     }
@@ -878,4 +993,131 @@ fn dots_leads_gemini() {
     assert!(seen[0].contains("Gemini (`gemini-fake-ok`)"));
     let report = RunReport::new(&ledger, "live").unwrap().markdown();
     assert!(report.contains("tasks done by Gemini"));
+}
+
+// --- Codex works ---
+
+const TOKENS_ONLY: &str = r#"{"max_tokens": 1000, "max_external_calls": 1}"#;
+
+/// The usual two tasks, both done by Codex.
+fn codex_lab(scenario: &str) -> Lab {
+    let lab = Lab::new("unused", 4);
+    lab.edit(|m| {
+        m["budget"]["max_paid_usd"] = json!(0);
+        m["routing"]["adapters"] = json!(["codex-cli"]);
+        m["routing"]["codex_model"] = json!(format!("gpt-fake-{scenario}"));
+        m["routing"]["codex_effort"] = json!("high");
+        m["routing"].as_object_mut().unwrap().remove("model");
+        for task in m["tasks"].as_array_mut().unwrap() {
+            task["adapter"] = json!("codex-cli");
+            task["limits"] = serde_json::from_str(TOKENS_ONLY).unwrap();
+        }
+    });
+    lab
+}
+
+fn codex_works() {
+    let lab = codex_lab("ok");
+    let plan = lab.swarm(&["plan", "m.json"]).output().unwrap();
+    let plan = String::from_utf8(plan.stdout).unwrap();
+    assert!(plan.contains("Model:  gpt-fake-ok, high effort (LIVE") && plan.contains("to OpenAI"));
+    let (code, r) = lab.run();
+    assert_eq!((code, &r["status"]), (0, &json!("completed")), "{r}");
+    // Cached input and reasoning are not counted a second time.
+    assert_eq!(
+        r["usage"]["committed"],
+        json!({"tokens": 600, "external_calls": 2, "paid_usd": 0.0})
+    );
+    assert_eq!(r["tasks"][0]["models"], json!(["gpt-fake-ok"]));
+    let text = lab.swarm(&["report", "live"]).output().unwrap().stdout;
+    let text = String::from_utf8(text).unwrap();
+    assert!(text.contains("Codex reports tokens but no cost") && !text.contains("Claude"));
+}
+
+fn codex_tool() {
+    let (code, r) = codex_lab("tool").run();
+    assert_eq!((code, &r["status"]), (3, &json!("failed")));
+    let note = r["tasks"][0]["note"].as_str().unwrap();
+    assert!(note.contains("command_execution"));
+    assert_eq!(r["usage"]["held_unknown"]["tokens"], 1000);
+}
+
+fn codex_failure() {
+    let (code, r) = codex_lab("failure").run();
+    assert_eq!((code, &r["status"]), (3, &json!("failed")));
+    let note = r["tasks"][0]["note"].as_str().unwrap();
+    assert!(note.contains("usage limit reached"));
+    assert_eq!(r["usage"]["held_unknown"]["tokens"], 1000);
+}
+
+fn codex_crash() {
+    let (code, r) = codex_lab("crash").run();
+    assert_eq!((code, &r["status"]), (3, &json!("failed")));
+    assert!(r["tasks"][0]["note"].as_str().unwrap().contains("boom"));
+    assert_eq!(r["usage"]["held_unknown"]["tokens"], 1000);
+}
+
+fn codex_empty() {
+    let (code, r) = codex_lab("empty").run();
+    assert_eq!((code, &r["status"]), (3, &json!("failed")));
+    let note = r["tasks"][0]["note"].as_str().unwrap();
+    assert!(note.contains("returned no answer"));
+    assert_eq!(r["usage"]["committed"]["tokens"], 300);
+}
+
+fn codex_overspend() {
+    let (code, r) = codex_lab("overspend").run();
+    assert_eq!((code, &r["status"]), (3, &json!("blocked")));
+    assert_eq!(r["usage"]["committed"]["tokens"], 1550);
+    assert_eq!(r["tasks"][1]["attempts"], 0);
+}
+
+/// Calls paid for with an API key would cost money that is not reported.
+fn codex_api_key() {
+    let lab = codex_lab("ok");
+    let mut run = lab.live(&std::env::current_exe().unwrap(), &lab.hash());
+    run.env(
+        "FAKE_CODEX_LOGIN",
+        "Logged in using an API key - sk-secret-part",
+    );
+    let out = run.output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let error = String::from_utf8_lossy(&out.stderr);
+    assert!(error.contains("not signed in with ChatGPT") && !error.contains("secret"));
+    assert!(!lab.path("l.db").exists());
+}
+
+fn codex_script() {
+    let lab = codex_lab("ok");
+    let mut run = lab.swarm(&["run", "m.json", "--live", "--approve", &lab.hash()]);
+    let out = run.args(["--codex", "codex.cmd"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("codex.exe"));
+    assert!(!lab.path("l.db").exists());
+}
+
+/// Claude reads, Gemini checks, and Codex checks both.
+fn three_companies() {
+    let lab = mixed_lab();
+    lab.edit(|m| {
+        m["routing"]["adapters"] = json!(["claude-cli", "antigravity-cli", "codex-cli"]);
+        m["routing"]["codex_model"] = json!("gpt-fake-ok");
+        m["routing"]["codex_effort"] = json!("high");
+        let mut third = m["tasks"][1].clone();
+        third["id"] = json!("third");
+        third["depends_on"] = json!(["read", "check"]);
+        third["adapter"] = json!("codex-cli");
+        m["tasks"].as_array_mut().unwrap().push(third);
+    });
+    let (code, r) = lab.run();
+    assert_eq!((code, &r["status"]), (0, &json!("completed")), "{r}");
+    assert_eq!(r["tasks"][2]["models"], json!(["gpt-fake-ok"]));
+    assert_eq!(
+        r["usage"]["committed"],
+        json!({"tokens": 800, "external_calls": 3, "paid_usd": 0.1})
+    );
+    let text = lab.swarm(&["report", "live"]).output().unwrap().stdout;
+    let text = String::from_utf8(text).unwrap();
+    assert!(text.contains("USD figures cover Claude only"));
+    assert!(text.contains("Gemini and Codex report tokens but no cost"));
 }
