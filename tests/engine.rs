@@ -961,3 +961,20 @@ fn cancelling_works_in_both_phases() {
     lab.ledger.fail("r", &claim, "stopped", tokens(0)).unwrap();
     assert_eq!(lab.state("r").status(), RunStatus::Cancelled);
 }
+
+#[test]
+fn a_new_ledger_can_be_opened_by_several_at_once() {
+    for _ in 0..30 {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.db");
+        let start = std::sync::Barrier::new(8);
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    start.wait();
+                    Ledger::open(&path, Rc::new(SystemClock)).unwrap();
+                });
+            }
+        });
+    }
+}

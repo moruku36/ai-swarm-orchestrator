@@ -2,9 +2,11 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{
+    Connection, ErrorCode, OptionalExtension, Transaction, TransactionBehavior, params,
+};
 
 use crate::adapter::Capabilities;
 use crate::clock::Clock;
@@ -17,6 +19,7 @@ use crate::{Error, Result, lead, sha256_hex, verifier};
 const DB_VERSION: i64 = 1;
 /// Automatic retries of read-only attempts with an unknown outcome.
 const MAX_AUTO_RETRIES: u32 = 1;
+const BUSY_WAIT: Duration = Duration::from_secs(10);
 
 const SCHEMA: &str = "
 CREATE TABLE events (
@@ -101,14 +104,31 @@ pub enum CreateOutcome {
     Resumed,
 }
 
+/// SQLite can skip the busy timeout for this switch, so two processes that
+/// open a new ledger together would otherwise fail at once.
+fn use_wal(conn: &Connection) -> rusqlite::Result<()> {
+    let start = Instant::now();
+    loop {
+        match conn.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(())) {
+            Err(e)
+                if e.sqlite_error_code() == Some(ErrorCode::DatabaseBusy)
+                    && start.elapsed() < BUSY_WAIT =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            result => return result,
+        }
+    }
+}
+
 impl Ledger {
     pub fn open(path: &Path, clock: Rc<dyn Clock>) -> Result<Self> {
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir)?;
         }
         let mut conn = Connection::open(path)?;
-        conn.busy_timeout(Duration::from_secs(10))?;
-        conn.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
+        conn.busy_timeout(BUSY_WAIT)?;
+        use_wal(&conn)?;
         conn.pragma_update(None, "synchronous", "FULL")?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         match tx.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? {
