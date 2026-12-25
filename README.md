@@ -56,6 +56,7 @@ Newest first; all dates are in 2026. These are small experiments with few runs, 
 
 | Date | Question | Result |
 |---|---|---|
+| 26 Dec, in progress | [Do the same rules work on another answer, with Codex as a third grader?](experiments/grading-calibration/second-answer/PLAN.md) | 6 of 18 gradings done; results not looked at yet |
 | 25–26 Dec | [Do AI grades agree more once the unclear wordings are decided?](experiments/grading-calibration/fixed-readings/RESULTS.md) | 9 of 11 splits gone, 1 new one |
 | 25 Dec | [How much do AI grades of the same answer vary?](experiments/grading-calibration/RESULTS.md) | 75 to 85 points on one answer; the two models ranked the answers in opposite orders |
 | 25 Dec | [Dots dividing the work, against one Claude worker](experiments/dots-led-comparison/RESULTS.md) | Same conclusion at a similar cost; one worker was faster |
