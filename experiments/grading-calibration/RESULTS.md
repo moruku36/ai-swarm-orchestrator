@@ -73,3 +73,5 @@ The material defines ratings 1 to 5 in general terms, but not per item, and it d
 ## Next step
 
 Decide the readings above, write them into the rubric, and grade again in the same way. Then try the new rubric on an answer that was not used to write it.
+
+Update, 26 December 2026: the second grading is done. See [the results with the readings decided](fixed-readings/RESULTS.md).

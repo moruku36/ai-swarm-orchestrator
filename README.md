@@ -153,7 +153,7 @@ Differences from Claude:
 
 We tried both models on one short fictional report with ten planted errors. Each found all ten. Opus 5.6 took about 18 seconds, 5,787 tokens and an estimated 0.07 USD. Gemini Carbon (high) took about 6 minutes and 45,252 tokens, and added one debatable finding. Its first attempt had failed because we relied on the CLI's own format option. One easy document says little about which model is better.
 
-We also used both models to grade the same two cloud designs three times each. Totals for one design ranged from 75 to 85 where 80 is needed to pass, and the two models ranked the designs in opposite orders. So do not rely on a single AI grading near a pass limit. See the [results](experiments/grading-calibration/RESULTS.md).
+We also used both models to grade the same two cloud designs three times each. Totals for one design ranged from 75 to 85 where 80 is needed to pass, and the two models ranked the designs in opposite orders. So do not rely on a single AI grading near a pass limit. See the [results](experiments/grading-calibration/RESULTS.md). Deciding in advance how to read the unclear parts of the rubric removed 9 of the 11 places where the grades had split, though that does not show the grades are right. See the [follow-up](experiments/grading-calibration/fixed-readings/RESULTS.md).
 
 Experiments compare arms that share one Claude model, and cannot use Gemini yet.
 
