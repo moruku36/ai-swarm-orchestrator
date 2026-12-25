@@ -66,4 +66,4 @@ Complexity on answer B is not a split under the rule, but it did not move either
 
 ## Next step
 
-Decide the three open points, then try the rules on an answer that was not used to write them.
+Decide the three open points, then try the rules on an answer that was not used to write them. This is [in progress](../second-answer/PLAN.md).

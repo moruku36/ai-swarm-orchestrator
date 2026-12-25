@@ -46,6 +46,7 @@ cargo test
 
 | 日付 | 調べたこと | 結果 |
 |---|---|---|
+| 12-26〜（途中） | [同じ決まりは別の答案でも効くか。Codexを3人目の採点者に追加](experiments/grading-calibration/second-answer/PLAN.md) | 18回中6回が完了。結果はまだ見ていない |
 | 12-25・26 | [読み方を決めて採点し直すと、AIの採点の割れは減るか](experiments/grading-calibration/fixed-readings/RESULTS.md) | 割れた11か所のうち9か所がそろい、新しく1か所割れた |
 | 12-25 | [同じ答案へのAIの採点は、どれくらい揺れるか](experiments/grading-calibration/RESULTS.md) | 片方の答案は75〜85点に分かれ、順位もモデルで逆になった |
 | 12-25 | [Dotsが割り振る場合と、Claude 1体の比較](experiments/dots-led-comparison/RESULTS.md) | 結論も費用も同じくらいで、1体のほうが速かった |
