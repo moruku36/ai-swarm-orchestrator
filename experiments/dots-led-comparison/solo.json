@@ -1,0 +1,173 @@
+{
+ "schema_version": "0.3-proposal",
+ "run_id": "solo-led-003",
+ "mode": "live",
+ "goal": "These five papers disagree about whether a team of LLM agents does better than a single agent. Under what conditions does a team really do better, and how much of the disagreement comes from how the papers compare them (compute spent, strength of the baseline, model, task)? Say which conclusions survive and which do not.",
+ "data_classification": "public",
+ "sources": [
+  "paper:debate-improves",
+  "paper:mixture-of-agents",
+  "paper:why-not-both",
+  "paper:equal-thinking-budget",
+  "paper:equal-inference-cost"
+ ],
+ "source_snapshots": [
+  {
+   "source": "paper:debate-improves",
+   "path": "debate-improves.txt",
+   "sha256": "872eb3267bf52aadcffa8ab247b26937a1da25ab7e02d6eee44300779b834ecd"
+  },
+  {
+   "source": "paper:mixture-of-agents",
+   "path": "mixture-of-agents.txt",
+   "sha256": "3c5661e7146865062adedae5b9458c7c52aed8b11a1521fc091b3e5aeebc9516"
+  },
+  {
+   "source": "paper:why-not-both",
+   "path": "why-not-both.txt",
+   "sha256": "d0e4c75252e1d54c1cb2e1f3418fcc86ad0e7fb5bea7e5bbda546cc6cc190de3"
+  },
+  {
+   "source": "paper:equal-thinking-budget",
+   "path": "equal-thinking-budget.txt",
+   "sha256": "af7223b653424362ac7c7dc6ab660560b7806b4d49b0ca54783b350e39532a50"
+  },
+  {
+   "source": "paper:equal-inference-cost",
+   "path": "equal-inference-cost.txt",
+   "sha256": "12f84af32ca038d8817437b4617f519beadd31242b40b1bdb8f4114825b7b163"
+  }
+ ],
+ "budget": {
+  "max_external_calls": 8,
+  "max_paid_usd": 5,
+  "max_total_tokens": 850000,
+  "max_concurrent_workers": 2,
+  "max_review_rounds": 1,
+  "max_runtime_seconds": 7200,
+  "reservation_policy": "atomic_reservation_and_reconciliation",
+  "unknown_usage": "hold_reservation"
+ },
+ "routing": {
+  "allow_fallback": false,
+  "adapters": [
+   "claude-cli"
+  ],
+  "model": "claude-sonnet-5-6",
+  "allow_external_side_effects": false,
+  "mode": "deterministic_baseline_shadow_scoring",
+  "replay_recorded_decisions": true
+ },
+ "tasks": [
+  {
+   "id": "solo",
+   "role": "researcher who answers the question alone",
+   "depends_on": [],
+   "adapter": "claude-cli",
+   "sources": [
+    "paper:debate-improves",
+    "paper:mixture-of-agents",
+    "paper:why-not-both",
+    "paper:equal-thinking-budget",
+    "paper:equal-inference-cost"
+   ],
+   "output": "the final answer to the goal, from all five papers: for each paper what it compared, how the compute, baseline, model and task were matched, and what its figures show; then why the papers disagree, when a team really does better, and which conclusions survive and which do not. Recalculate the figures you compare, and say what is your own inference. Give at most 27 claims",
+   "limits": {
+    "max_tokens": 200000,
+    "max_external_calls": 1,
+    "max_paid_usd": 1.4
+   }
+  },
+  {
+   "id": "check-debate-improves",
+   "role": "independent checker who did not write the answer",
+   "depends_on": [
+    "solo"
+   ],
+   "adapter": "claude-cli",
+   "sources": [
+    "paper:debate-improves"
+   ],
+   "output": "a check of the final answer given as the dependency against the one paper you have, `paper:debate-improves`. Give one claim for each of its claims that cites this paper, in order, starting with the first words of that claim and SUPPORTED, PARTLY, CONTRADICTED or NOT SHOWN, and say what decides it. Recalculate every figure the paper does not state. If a claim also cites other papers, judge only the part about this paper. Then give at most two claims starting with MISSED for important points of this paper that the answer leaves out or overstates. In every claim cite only `paper:debate-improves` and quote the deciding passage. Be brief: at most three sentences per claim",
+   "limits": {
+    "max_tokens": 80000,
+    "max_external_calls": 1,
+    "max_paid_usd": 0.4
+   }
+  },
+  {
+   "id": "check-mixture-of-agents",
+   "role": "independent checker who did not write the answer",
+   "depends_on": [
+    "solo"
+   ],
+   "adapter": "claude-cli",
+   "sources": [
+    "paper:mixture-of-agents"
+   ],
+   "output": "a check of the final answer given as the dependency against the one paper you have, `paper:mixture-of-agents`. Give one claim for each of its claims that cites this paper, in order, starting with the first words of that claim and SUPPORTED, PARTLY, CONTRADICTED or NOT SHOWN, and say what decides it. Recalculate every figure the paper does not state. If a claim also cites other papers, judge only the part about this paper. Then give at most two claims starting with MISSED for important points of this paper that the answer leaves out or overstates. In every claim cite only `paper:mixture-of-agents` and quote the deciding passage. Be brief: at most three sentences per claim",
+   "limits": {
+    "max_tokens": 80000,
+    "max_external_calls": 1,
+    "max_paid_usd": 0.4
+   }
+  },
+  {
+   "id": "check-why-not-both",
+   "role": "independent checker who did not write the answer",
+   "depends_on": [
+    "solo"
+   ],
+   "adapter": "claude-cli",
+   "sources": [
+    "paper:why-not-both"
+   ],
+   "output": "a check of the final answer given as the dependency against the one paper you have, `paper:why-not-both`. Give one claim for each of its claims that cites this paper, in order, starting with the first words of that claim and SUPPORTED, PARTLY, CONTRADICTED or NOT SHOWN, and say what decides it. Recalculate every figure the paper does not state. If a claim also cites other papers, judge only the part about this paper. Then give at most two claims starting with MISSED for important points of this paper that the answer leaves out or overstates. In every claim cite only `paper:why-not-both` and quote the deciding passage. Be brief: at most three sentences per claim",
+   "limits": {
+    "max_tokens": 80000,
+    "max_external_calls": 1,
+    "max_paid_usd": 0.4
+   }
+  },
+  {
+   "id": "check-equal-thinking-budget",
+   "role": "independent checker who did not write the answer",
+   "depends_on": [
+    "solo"
+   ],
+   "adapter": "claude-cli",
+   "sources": [
+    "paper:equal-thinking-budget"
+   ],
+   "output": "a check of the final answer given as the dependency against the one paper you have, `paper:equal-thinking-budget`. Give one claim for each of its claims that cites this paper, in order, starting with the first words of that claim and SUPPORTED, PARTLY, CONTRADICTED or NOT SHOWN, and say what decides it. Recalculate every figure the paper does not state. If a claim also cites other papers, judge only the part about this paper. Then give at most two claims starting with MISSED for important points of this paper that the answer leaves out or overstates. In every claim cite only `paper:equal-thinking-budget` and quote the deciding passage. Be brief: at most three sentences per claim",
+   "limits": {
+    "max_tokens": 80000,
+    "max_external_calls": 1,
+    "max_paid_usd": 0.4
+   }
+  },
+  {
+   "id": "check-equal-inference-cost",
+   "role": "independent checker who did not write the answer",
+   "depends_on": [
+    "solo"
+   ],
+   "adapter": "claude-cli",
+   "sources": [
+    "paper:equal-inference-cost"
+   ],
+   "output": "a check of the final answer given as the dependency against the one paper you have, `paper:equal-inference-cost`. Give one claim for each of its claims that cites this paper, in order, starting with the first words of that claim and SUPPORTED, PARTLY, CONTRADICTED or NOT SHOWN, and say what decides it. Recalculate every figure the paper does not state. If a claim also cites other papers, judge only the part about this paper. Then give at most two claims starting with MISSED for important points of this paper that the answer leaves out or overstates. In every claim cite only `paper:equal-inference-cost` and quote the deciding passage. Be brief: at most three sentences per claim",
+   "limits": {
+    "max_tokens": 80000,
+    "max_external_calls": 1,
+    "max_paid_usd": 0.4
+   }
+  }
+ ],
+ "approval": {
+  "live_run": false,
+  "publish": false,
+  "change_permissions": false,
+  "submit": false
+ }
+}
