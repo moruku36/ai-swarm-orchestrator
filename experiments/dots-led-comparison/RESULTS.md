@@ -24,7 +24,7 @@ They were converted to plain text without figures, references and appendices, ab
 
 ## What happened
 
-**Led run.** The first plan was refused because one instruction was longer than allowed, a limit we had not told Dots; we have since added it to the request. The second plan had five workers. Four were done, two of them after one revision for an inexact quote. The fifth did not start, because the calls set aside for the answer and its check left no room, so Dots read that paper itself. One checker then had to compare the answer with all five papers, reached its 0.80 USD limit and was stopped, so the run counts as failed. The answer was kept, and we repeated the check as a separate run with one checker per paper. The program can now [divide the check itself](../../README.md#research-led-by-dots); that has not been tried live inside a led run.
+**Led run.** The first plan was refused because one instruction was longer than allowed, a limit we had not told Dots; we have since added it to the request. The second plan had five workers. Four were done, two of them after one revision for an inexact quote. The fifth did not start, because the calls set aside for the answer and its check left no room, so Dots read that paper itself. One checker then had to compare the answer with all five papers, reached its 0.80 USD limit and was stopped, so the run counts as failed. The answer was kept, and we repeated the check as a separate run with one checker per paper. The program can now [divide the check itself](../../docs/usage.en.md#research-led-by-dots); that has not been tried live inside a led run.
 
 **Single worker.** The first answer was refused because one quote was inexact. The second was accepted. All five checks finished.
 
