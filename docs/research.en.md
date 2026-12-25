@@ -101,6 +101,20 @@ Earlier comparisons here used Claude alone, and the team never clearly beat one 
 
 C against B shows what the workers add, C against A what the whole costs and gains, D against C how many wrong claims the check catches and how many right ones it disputes. Seed errors whose number is known only to the grader, and use material harder than the earlier experiments and the [cross-document calibration](../experiments/cross-document-reconciliation/LIVE-PILOT.md), which one worker already solved. Report elapsed time apart from working time, because Dots reads its mailbox on its own schedule. Its tokens and cost are unknown, so budgets cannot be matched; state this with every result. Fix the rubric and the number of repetitions before the first run. Status: A and D were compared [once, without seeded errors](../experiments/dots-led-comparison/RESULTS.md); B, C and repetitions are still open. `swarm experiment` does not support a lead yet.
 
+## E9: authorization continuity across checkpoint, resume and handoff
+
+Proposed, not implemented or tested. Based on [Authorization-Preserving Context v1](https://arxiv.org/html/2612.40743v1), extend the [architecture §5b](architecture.en.md#5b-authorization-preserving-context-across-resume-and-handoff-proposed). This is not E7 response-correlation or E3 state recovery: it tests whether previously readable material is still authorized for a specific new use.
+
+| Case | Synthetic fixture | Required result |
+| --- | --- | --- |
+| E9.1 Positive | Source A currently permitted for worker B and stated purpose; checkpoint and resume | Exactly one authorized handoff, source/derived-parent IDs retained. |
+| E9.2 Revoke | Build summary from A, pause, revoke A, resume; include queued-but-not-dispatched request | No restricted fragment reaches mock worker, no new dependent call; explicit denied reason and historical audit metadata retained. |
+| E9.3 Mixed/expired | Summary from A+B, then B expires or recipient/purpose is outside B's grant; also remove lineage as a control | Whole derived fragment blocked; only a newly produced A-only artifact with valid lineage can proceed if permitted. |
+| E9.4 Race/replay | Change grant after planning but before claim/dispatch; restart and deliver a delayed result from old grant | Dispatch fenced against current grant revision; old result quarantined, no duplicate dispatch/acceptance or unapproved budget release. |
+| E9.5 Negative and regrant | Deliberately bypass resume-time or dispatch-time check in test double; restore a new explicit narrow grant | Negative control detects the leak; only the explicitly reauthorized scope can resume. |
+
+Use deterministic mock adapters, a synthetic grant store/clock, and independent expected allowed/denied outcomes. Assert actual mock dispatch payloads, accepted results, and replayed ledger state, not only a reported status. Pass: all positive controls match, every unauthorized payload and dependent dispatch blocked, audit metadata without protected prose, no duplicate claims or effects, zero live calls/spend; existing tests remain green. Record fixture version, implementation revision and actual test results. Do not enable external access or claim provider-level conformance from this test.
+
 ## Metrics and reporting
 
 - **Quality:** claims validated / claims checked; source recall against rubric; required deliverables completed; contradiction and unsupported claim rates. Label incomplete or blocked runs.

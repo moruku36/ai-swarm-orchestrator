@@ -132,6 +132,15 @@ The [GoogleCloudLabs Swarm Coordinator technical report](https://github.com/Goog
 
 The independent evaluator cannot write implementation artifacts or see agent identities where blinded scoring is practical. The executor cannot alter its judge. Both run with appropriate isolation; a review agent reporting PASS is not sufficient for automated acceptance.
 
+## 5b. Authorization-preserving context across resume and handoff (proposed)
+
+[Authorization-Preserving Context for AI Agents v1](https://arxiv.org/html/2612.40743v1) distinguishes the text of a summary from the authority and validity of its sources. Its provider-free reference checks are not evidence of production enforcement. Extend the memory gate: an accepted result is historical evidence, not current permission to send it.
+
+- Store source revision/hash, origin role, allowed purpose, recipient/adapter scope, expiry, revocation generation, obligations and parent artifact IDs outside free text. Derived summaries inherit the intersection of authorizations of all actual parents, the earliest expiry, and all applicable obligations. Unknown lineage blocks reuse. No natural-language summary can grant a new permission.
+- On checkpoint restore, source retrieval, handoff, report assembly and immediately before adapter dispatch, check every included fragment against the current scope and recipient. Atomically fence dispatch against the checked grant revision, deny stale/expired/revoked inputs, and record the reason without leaking restricted text. Block a mixed summary if any parent is unauthorized; regenerate from allowed sources only with valid lineage rather than trying to redact by assertion.
+- Preserve historical identifiers and audit status under separate access controls. A revocation is not retroactive deletion of a previous external send. Quarantine late results from revoked scopes; no new dependent dispatch, retry or effect is inferred from an earlier approval. A new grant must come from the owner and be scoped explicitly.
+- The locally mediated paths can be checked with E9 in the [research plan](research.en.md); Dots' own tools and external provider effects remain outside this assurance boundary. No live tools, permissions or provider integrations are enabled by this design.
+
 ## 6. Service design
 
 M1: Rust, SQLite WAL, JSON event/manifest contracts, CLI and fake workers; no daemon or network necessary. Prefer simple in-process scheduler before a distributed framework.
