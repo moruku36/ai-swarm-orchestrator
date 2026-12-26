@@ -7,8 +7,10 @@ Status on 26 December 2026: **6 of 18 gradings are done and no rating has been l
 | Grader | Without the rules | With the rules |
 |---|---|---|
 | Opus 5.6 | 3 gradings, planned for 27 December | 3 gradings, planned for 27 December |
-| Gemini 4 Carbon (high) | 3 gradings, planned for 27 December | 3 gradings, planned for 27 December |
+| Gemini 4 Neon (high) | 3 gradings, planned for 27 December | 3 gradings, planned for 27 December |
 | GPT-6.3 Astra (high), through Codex | 3 done | 3 done |
+
+**Change on 26 December:** the Gemini grader was switched from Carbon (high) to Neon (high), because Carbon used many tokens: about 67,000 to 141,000 per completed grading in the two earlier experiments. No grading by Opus or Gemini had started, and no rating from the finished Codex gradings had been looked at. Only the model name in the two manifests changed, and with it their scope hashes. The earlier version is in this page's Git history.
 
 ## Material
 
@@ -20,8 +22,8 @@ The manifests hold the full instructions, the limits and the hash of every file.
 
 | Manifest | Scope hash |
 |---|---|
-| [plain.json](plain.json) | `aeefd1f8b4052af28dc01159dea0ab5f7b95a079e9bceab6115234987e205266` |
-| [rules.json](rules.json) | `fa1caf79a8176530a800e170189d9224888183263242ea0b45626bbbbf0498e8` |
+| [plain.json](plain.json) | `dc4d8516d8a6dfa2aa4c1eda8166a6ef73e805da95dff7eb92a660c8d79de30e` |
+| [rules.json](rules.json) | `8005c5b995fec40767fe483953b8d618a68e816e7ffaf21ab02dbf10c7bde4d2` |
 | [plain-codex.json](plain-codex.json) | `039aa1802f48c2bf92b458c44673713f1687210c85b3a592ea9ea068352ec50c` |
 | [rules-codex.json](rules-codex.json) | `ec4ccf9b97fac9ac4f4a5b0ad0d9f9798890a5ecccf527eaa19684db8f633c04` |
 
@@ -51,6 +53,7 @@ Answer C was written by GPT-6 Astra Light, a model from the same company. If the
 - One answer and three gradings per case leave room for chance.
 - Documents that answer C links to are not supplied, so totals may come out low. This is the same with and without the rules.
 - One file of answer C mentions that another design got 65 points and failed. It stays in, because the answer is used unchanged.
+- Answers A and B were graded by Gemini Carbon, not Neon. Both cases here use Neon, so they can be compared with each other. A difference from the earlier results could come from the answer or from the model.
 - For Opus and Gemini, the gradings without the rules run first, and Codex ran a day earlier. Effects of time cannot be separated.
 
 ## Run so far
