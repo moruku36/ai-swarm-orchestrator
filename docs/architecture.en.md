@@ -141,6 +141,14 @@ The independent evaluator cannot write implementation artifacts or see agent ide
 - Preserve historical identifiers and audit status under separate access controls. A revocation is not retroactive deletion of a previous external send. Quarantine late results from revoked scopes; no new dependent dispatch, retry or effect is inferred from an earlier approval. A new grant must come from the owner and be scoped explicitly.
 - The locally mediated paths can be checked with E9 in the [research plan](research.en.md); Dots' own tools and external provider effects remain outside this assurance boundary. No live tools, permissions or provider integrations are enabled by this design.
 
+## 5c. Independent data-processing location gate (proposed)
+
+[Microsoft Learn: Azure SRE Agent data privacy](https://learn.microsoft.com/en-us/azure/sre-agent/data-privacy) and the [December 23 provider update](https://techcommunity.microsoft.com/blog/appsonazureblog/azure-sre-agent-expands-inference-options-with-anthropic-eu-data-zone-and-openai/4584936) distinguish resource placement, model inference, stored conversation/tool messages, uploads, and memory/search indexes. A Japan-hosted agent is not evidence of domestic inference. Check each provider's current official sources; the Azure example does not establish other providers' behavior.
+
+Bind the data classification, approved jurisdictions/purpose, exact recipient/provider/model/route, storage and retention/deletion (including tool results, derived memory and backups), inference and fallback to the approved scope. For each applicable path record supported, unknown, or out of scope, with source, version, verification time and expiry. Region or endpoint labels alone are not proof. Before payload transmission, fail closed under a domestic-only policy if a path is unknown, stale or outside the allowed geography; recheck before retry, fallback or route change. No silent substitution or expanded permission. Record request ID, policy revision, evidence references and decision reason, not protected payloads. Approval and provider evidence are separate.
+
+See [E10](research.en.md). This is an unimplemented design, not authorization for live network calls or permission changes.
+
 ## 6. Service design
 
 M1: Rust, SQLite WAL, JSON event/manifest contracts, CLI and fake workers; no daemon or network necessary. Prefer simple in-process scheduler before a distributed framework.

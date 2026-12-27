@@ -115,6 +115,22 @@ Proposed, not implemented or tested. Based on [Authorization-Preserving Context 
 
 Use deterministic mock adapters, a synthetic grant store/clock, and independent expected allowed/denied outcomes. Assert actual mock dispatch payloads, accepted results, and replayed ledger state, not only a reported status. Pass: all positive controls match, every unauthorized payload and dependent dispatch blocked, audit metadata without protected prose, no duplicate claims or effects, zero live calls/spend; existing tests remain green. Record fixture version, implementation revision and actual test results. Do not enable external access or claim provider-level conformance from this test.
 
+## E10: independent processing-location checks before dispatch
+
+Proposed, NOT_RUN; see [architecture 5c](architecture.en.md).
+
+Freeze synthetic incident/task data, route metadata, a Japan-only policy, policy revision and independent expected decisions. No real logs or provider calls.
+
+| Fixture | Expected outcome |
+|---|---|
+| All applicable paths have current Japan-only evidence | Exactly one mock dispatch |
+| Japan deployment/storage but foreign or unknown inference | Zero dispatches; distinct reasons |
+| Domestic inference but foreign/unknown tool-result storage, memory or retention route | No restricted transmission or storage |
+| Route expires or changes after approval; fallback not verified | Recheck at dispatch; zero unauthorized calls |
+| Fresh valid approval/evidence; negative control omits location check | Only newly authorized route proceeds; negative control detects violation |
+
+Check actual mock payload counts and destinations, audit reasons without protected content, duplicate dispatches and prior regression tests. PASS requires every expected outcome, zero unauthorized mock transmissions, zero leaked content and zero external calls/spend. NOT_RUN until executed. A synthetic PASS does not establish contractual or regulatory compliance or live provider routing.
+
 ## Metrics and reporting
 
 - **Quality:** claims validated / claims checked; source recall against rubric; required deliverables completed; contradiction and unsupported claim rates. Label incomplete or blocked runs.
