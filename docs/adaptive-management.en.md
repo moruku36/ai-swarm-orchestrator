@@ -47,6 +47,8 @@ Filter by approved model, identity, data/tool policy, capacity and availability,
 
 Structured append-only policy/evidence events are authoritative, not chat or a derived summary. Index allowed redacted events with read-only parameterized queries; include source ID, revision/epoch, hash, acceptance state and a reference. Keep protected inputs, secret checks and credentials out of searchable text. Version corrections, invalidate stale views, restrict cross-run queries, apply retention/deletion to source payloads, derived indexes, caches and backups. Approvals and leases must always be checked against live state, not remembered text.
 
+**Additional channel gate (proposed):** historical structural acceptance alone does not make an artifact eligible for peer retrieval, summarization or reuse. Follow [shared-result propagation control](channel-integrity.en.md): return only independently cleared, minimal projections to agents; recheck clearance version, provenance and exposure limits, and propagate revocations to indexes, caches and derived artifacts. Raw audit records stay in a restricted view.
+
 ## Evaluation addition
 
 - **E4 fixed team vs bounded dynamic role proposals**: fixed initial team, models, tasks, aggregate time/cost and max slots. Inject missing specialty, contradictions, stale graph and stalled workers. Measure verified outcome, rework, budget, proposals/acceptances, duplicate execution and burden. Keep independent attempts as baseline.
