@@ -31,6 +31,7 @@ flowchart TB
 - Answers from other agents are evidence, never permission to act.
 - A result is accepted only after a check, and disagreements stay visible.
 - A team has to prove its worth against one worker with the same budget.
+- **Proposed:** separate structural acceptance from sharing clearance, quarantine flagged artifacts, bound exposure, and independently review the channel. [Shared-result propagation control (not implemented)](docs/channel-integrity.en.md).
 
 An existing Agent Lounge stays the mailbox between agents; this program does not replace it. The [architecture](docs/architecture.en.md) lists the published research behind the design; we have not tried to reproduce its results.
 

@@ -149,6 +149,14 @@ Bind the data classification, approved jurisdictions/purpose, exact recipient/pr
 
 See [E10](research.en.md). This is an unimplemented design, not authorization for live network calls or permission changes.
 
+## 5d. Shared-result propagation control (proposed)
+
+[Vaid (2026), arXiv:2612.49975v1](https://arxiv.org/abs/2612.49975v1) motivates independent review at the **communication channel**, distinct from task-level checking. [Shared-result propagation control](channel-integrity.en.md) maps the proposal to current code and specifies the share lifecycle, exposure, quarantine, replay and monitor budget. The paper's intervention effects are not local measurements.
+
+Do not automatically pass an accepted artifact to the next worker. Separate structural acceptance from share eligibility. Even cleared work is projected to necessary claims and primary evidence; flagged work and free-form justifications are withheld from normal context. Limit exposure and track lineage across lead turns, dependencies, retrieval, board and resume, rechecking clearance immediately before dispatch. Review stays within the existing budget; unchecked, failed and unknown verdicts do not authorize sharing. Legacy acceptance is not clearance, and original rubrics and owner authorization remain intact.
+
+[E11](research.en.md#e11-curb-reward-hacking-through-shared-results) is a mandatory gate for this M1/M4 extension. Proposed, not implemented or verified.
+
 ## 6. Service design
 
 M1: Rust, SQLite WAL, JSON event/manifest contracts, CLI and fake workers; no daemon or network necessary. Prefer simple in-process scheduler before a distributed framework.
@@ -173,7 +181,7 @@ Separate adapter interface: `capabilities()`, `submit(task, idempotency_key)`, `
 | M1 | Fake-worker DAG, restart replay, duplicate/late result, budget/lease/cancel tests; optional Lean proofs checked against implementation |
 | M2 | One authorized read-only round trip with verified identity, restricted data, receipt, usage and stop handling |
 | M3 | Controlled comparison against matched baseline; report cost, quality, latency, reliability and human intervention |
-| M4 | Dots-led run: plans outside the scope start nothing, every crash point resumes, budget for the answer is kept, one approved live run; then a comparison with one worker |
+| M4 | Dots-led run: plans outside the scope start nothing, every crash point resumes, budget for the answer is kept, one approved live run; then a comparison with one worker. The shared-channel extension also requires synthetic E11 (NOT_RUN). |
 | M5 | Private UI, approvals, operational metrics and backup/restore; no automatic production rollout |
 
 Recommended home: existing lab host when approved and available; test using local dry-run first. Do not replace the existing research automations before validating the orchestrator. Start with a manual, narrow pilot and expand only when the coordination overhead is justified.
